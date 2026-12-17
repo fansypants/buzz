@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Buzz · Sprachtest</title>
+<style>
+  :root{
+    --bg:#FBFAF7; --ink:#2A251F; --mute:#8B8276; --line:#E5DFD4;
+    --amber:#C8871A; --ok:#3E8A4F; --bad:#B5452D; --soft:#F3EFE7;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#1B1916; --ink:#EEE9E0; --mute:#9D9589; --line:#37322B; --soft:#25221E; }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink)}
+  body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+  main{max-width:640px;margin:0 auto;padding:16px 16px 56px}
+  h1{font-size:20px;margin:6px 0 2px;font-weight:650}
+  h2{font-size:13px;margin:0 0 8px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+  .sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+  section{border-top:1px solid var(--line);padding:14px 0}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  button{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-height:48px;cursor:pointer}
+  button.main{flex:1 1 45%;background:var(--amber);border-color:var(--amber);color:#fff;font-weight:600}
+  button.stop{flex:1 1 100%;border-color:var(--bad);color:var(--bad);font-weight:600}
+  button:disabled{opacity:.35}
+  label{display:flex;gap:8px;align-items:center;font-size:15px}
+  select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+  .status{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px}
+  .dot{width:18px;height:18px;border-radius:50%;background:var(--mute);flex:none;transition:background .15s}
+  .dot.on{background:var(--ok)} .dot.off{background:var(--bad)}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;margin-top:10px;font-variant-numeric:tabular-nums;font-size:15px}
+  .stats div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:5px 0}
+  .stats span:first-child{color:var(--mute)}
+  #errs{font-size:13px;color:var(--mute);margin-top:6px;font-variant-numeric:tabular-nums}
+  #promptBox{display:none;text-align:center;padding:22px 8px;border:1px solid var(--line);border-radius:12px;margin-top:12px;background:var(--soft)}
+  #promptBox.live{border-color:var(--amber)}
+  #promptMain{font-size:38px;font-weight:700;line-height:1.15;min-height:44px}
+  #promptBox.live #promptMain{color:var(--amber)}
+  #promptHint{color:var(--mute);margin-top:6px}
+  #log{max-height:42vh;overflow-y:auto;font-size:15px;font-variant-numeric:tabular-nums}
+  .ln{padding:4px 0;border-bottom:1px solid var(--line);display:flex;gap:10px}
+  .ln time{color:var(--mute);flex:none;width:44px}
+  .ln.gap{color:var(--bad);font-size:13px}
+  #interim{color:var(--mute);font-style:italic;min-height:22px;padding-top:6px}
+  table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+  th,td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mute);font-weight:500}
+  td .heard{color:var(--mute)}
+  .k-treffer{color:var(--ok)} .k-teilweise,.k-falsch{color:var(--amber)} .k-nichts{color:var(--bad);font-weight:600}
+  #summary{margin-top:10px;font-weight:600}
+  details summary{cursor:pointer;color:var(--mute);font-size:14px}
+  #events{font:12px/1.4 ui-monospace,Menlo,monospace;color:var(--mute);max-height:30vh;overflow:auto;white-space:pre-wrap;margin-top:6px}
+  #reportBox{display:none;width:100%;height:160px;margin-top:8px;font:12px ui-monospace,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px}
+  .warn{color:var(--bad);font-weight:600;margin-bottom:10px}
+  ol{padding-left:20px;margin:6px 0;font-size:15px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Buzz · Sprachtest</h1>
+  <p class="sub">Misst, wie oft die Spracherkennung neu startet und wie lange sie dabei taub ist.</p>
+
+  <div id="warn" class="warn" hidden></div>
+
+  <section>
+    <div class="row">
+      <button class="main" id="btnTest">Ansage-Test</button>
+      <button class="main" id="btnFree">Freies Sprechen</button>
+      <button class="stop" id="btnStop" disabled>Stopp</button>
+    </div>
+    <div id="promptBox"><div id="promptMain"></div><div id="promptHint"></div></div>
+  </section>
+
+  <section>
+    <div class="status"><span class="dot" id="dot"></span><span id="statusText">aus</span></div>
+    <div class="stats">
+      <div><span>Laufzeit</span><span id="sDur">–</span></div>
+      <div><span>Neustarts</span><span id="sRestarts">–</span></div>
+      <div><span>Taub gesamt</span><span id="sDeaf">–</span></div>
+      <div><span>Taub-Anteil</span><span id="sDeafPct">–</span></div>
+      <div><span>Längste Lücke</span><span id="sMax">–</span></div>
+      <div><span>Median Lücke</span><span id="sMed">–</span></div>
+    </div>
+    <div id="errs"></div>
+  </section>
+
+  <section id="trialSec" hidden>
+    <h2>Ansage-Test</h2>
+    <table>
+      <thead><tr><th>#</th><th>Pause</th><th>Mikro</th><th>Ansage / gehört</th><th>Ergebnis</th></tr></thead>
+      <tbody id="trialBody"></tbody>
+    </table>
+    <div id="summary"></div>
+  </section>
+
+  <section>
+    <h2>Mitschrift</h2>
+    <div id="log"></div>
+    <div id="interim"></div>
+  </section>
+
+  <section>
+    <button id="btnCopy" disabled>Protokoll kopieren</button>
+    <textarea id="reportBox" readonly></textarea>
+  </section>
+
+  <section>
+    <details>
+      <summary>Einstellungen (Varianten zum Durchprobieren)</summary>
+      <div style="display:grid;gap:10px;margin-top:10px">
+        <label>Neustart-Verzögerung
+          <select id="delay">
+            <option value="0">0 ms</option>
+            <option value="250">250 ms</option>
+            <option value="1000">1 s</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="fresh"> Bei jedem Neustart neue Instanz</label>
+        <label><input type="checkbox" id="cont" checked> Dauerbetrieb (continuous)</label>
+      </div>
+    </details>
+  </section>
+
+  <section>
+    <details>
+      <summary>So testen</summary>
+      <ol>
+        <li><b>Ansage-Test</b> (ca. 5 Min., geht auch am Küchentisch): Handy hinlegen, starten, still sein. Sobald ein Volksname erscheint (Handy vibriert), ihn sofort laut vorlesen.</li>
+        <li><b>Freies Sprechen</b>: am Stand ganz normal arbeiten und reden. Lücken stehen rot in der Mitschrift.</li>
+        <li>Nebenbei drauf achten, ob es bei jedem Neustart piept.</li>
+        <li>„Protokoll kopieren“ und in den Chat kleben.</li>
+      </ol>
+    </details>
+    <details style="margin-top:8px">
+      <summary>Ereignisprotokoll</summary>
+      <div id="events"></div>
+    </details>
+  </section>
+</main>
+
+<script>
+(() => {
+'use strict';
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const $ = id => document.getElementById(id);
+
+const WINDOW_MS = 8000;                    // so lange nach der Ansage wird zugehört
+const PAUSES = [3, 6, 10, 15, 25, 40];     // Sekunden Stille vor der Ansage, je 2x
+const DIRS = ['Südost', 'Nordost', 'Nordwest', 'Südwest', 'West-Süd', 'Ost-Nord'];
+const NUMS = ['eins', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht'];
+const NUMMAP = {eins:'1', zwei:'2', zwo:'2', drei:'3', vier:'4', fünf:'5', fuenf:'5',
+                sechs:'6', sieben:'7', acht:'8', neun:'9', zehn:'10'};
+const LABEL = {treffer:'Treffer', teilweise:'teilweise', falsch:'falsch', nichts:'nichts gehört'};
+const HANDLERS = ['onstart','onend','onerror','onresult','onaudiostart','onaudioend',
+                  'onsoundstart','onsoundend','onspeechstart','onspeechend','onnomatch'];
+
+let rec = null, running = false, active = false, mode = null;
+let t0 = 0, tEnd = 0;
+let listening = false, everListened = false, deafSince = null;
+let restarts = 0, gaps = [], events = [], lines = [], errors = {};
+let recentRestarts = [], restartTimer = null, fallbackTimer = null, statTimer = null;
+let finalsDone = new Set();
+let wakeLock = null;
+let trials = [], trialIdx = -1, trial = null, trialTimer = null, testSummary = '';
+
+const now = () => performance.now();
+const sec = ms => (ms / 1000).toFixed(1).replace('.', ',') + ' s';
+const relT = t => {
+  const s = Math.max(0, Math.round((t - t0) / 1000));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+};
+
+// "Südost 3." / "südost drei" / "Süd-Ost drei" -> "südost3"
+function norm(s){
+  s = String(s).toLowerCase().replace(/[^a-z0-9äöüß]/g, '');
+  return s.replace(/eins|zwei|zwo|drei|vier|fünf|fuenf|sechs|sieben|acht|neun|zehn/g, m => NUMMAP[m]);
+}
+
+// ---------- Protokoll ----------
+function logEvent(type, info){
+  const e = {t: Math.round(now() - t0), type, info: info || ''};
+  events.push(e);
+  const el = $('events');
+  el.textContent += (e.t / 1000).toFixed(2).padStart(7) + '  ' + type + (info ? ' ' + info : '') + '\n';
+  if (el.textContent.length > 20000) el.textContent = el.textContent.slice(-15000);
+}
+
+function addLine(kind, text, t){
+  lines.push({kind, text, t});
+  const d = document.createElement('div');
+  d.className = 'ln' + (kind === 'gap' ? ' gap' : '');
+  const tm = document.createElement('time');
+  tm.textContent = relT(t);
+  const sp = document.createElement('span');
+  sp.textContent = text;
+  d.append(tm, sp);
+  const log = $('log');
+  const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  log.append(d);
+  if (atBottom) log.scrollTop = log.scrollHeight;
+}
+
+// ---------- Mikro offen / taub ----------
+function micOpen(t){
+  if (listening) return;
+  listening = true;
+  everListened = true;
+  if (deafSince !== null){
+    const ms = t - deafSince;
+    gaps.push({at: deafSince - t0, ms});
+    addLine('gap', '⟂ ' + sec(ms) + ' taub', deafSince);
+    deafSince = null;
+  }
+  updateStatus();
+}
+
+function micClosed(t){
+  if (!listening) return;
+  listening = false;
+  deafSince = t;
+  updateStatus();
+}
+
+// ---------- Spracherkennung ----------
+function detach(r){ if (r) HANDLERS.forEach(h => { r[h] = null; }); }
+
+function createRec(){
+  const r = new SR();
+  r.lang = 'de-DE';
+  r.continuous = $('cont').checked;
+  r.interimResults = true;
+  r.maxAlternatives = 1;
+  let gotAudio = false, st = 0;
+
+  r.onstart = () => {
+    active = true; gotAudio = false; st = now(); finalsDone = new Set();
+    logEvent('start');
+    clearTimeout(fallbackTimer);
+    // Falls ein Gerät kein audiostart meldet: start als Mikro-offen werten
+    fallbackTimer = setTimeout(() => { if (!gotAudio && active && running) micOpen(st); }, 1500);
+  };
+  r.onaudiostart = () => { gotAudio = true; clearTimeout(fallbackTimer); logEvent('audiostart'); micOpen(now()); };
+  r.onaudioend   = () => { logEvent('audioend'); micClosed(now()); };
+  r.onsoundstart = () => logEvent('soundstart');
+  r.onsoundend   = () => logEvent('soundend');
+  r.onspeechstart = () => logEvent('speechstart');
+  r.onspeechend  = () => logEvent('speechend');
+  r.onnomatch    = () => logEvent('nomatch');
+  r.onresult = onResult;
+  r.onerror = e => {
+    logEvent('error', e.error);
+    errors[e.error] = (errors[e.error] || 0) + 1;
+    if ((e.error === 'not-allowed' || e.error === 'service-not-allowed') && !everListened){
+      warn('Mikrofon nicht freigegeben. In Chrome: Schloss-Symbol links neben der Adresse → Berechtigungen → Mikrofon erlauben.');
+      stopSession();
+    }
+  };
+  r.onend = () => {
+    active = false;
+    clearTimeout(fallbackTimer);
+    logEvent('end');
+    micClosed(now());
+    if (running) scheduleRestart();
+  };
+  return r;
+}
+
+function scheduleRestart(){
+  const t = now();
+  recentRestarts = recentRestarts.filter(x => t - x < 10000);
+  recentRestarts.push(t);
+  let delay = +$('delay').value;
+  if (recentRestarts.length > 8){ delay = Math.max(delay, 2000); logEvent('bremse', 'zu viele Neustarts'); }
+  restarts++;
+  clearTimeout(restartTimer);
+  restartTimer = setTimeout(() => { restartTimer = null; if (running) startRec(); }, delay);
+}
+
+function startRec(){
+  if (!rec || $('fresh').checked){ detach(rec); rec = createRec(); }
+  try {
+    rec.start();
+  } catch (e){
+    logEvent('start-fehler', e.name || String(e));
+    const old = rec;
+    detach(old); rec = null; active = false;
+    try { old.abort(); } catch (_){}
+    clearTimeout(restartTimer);
+    restartTimer = setTimeout(() => { restartTimer = null; if (running) startRec(); }, 500);
+  }
+}
+
+function onResult(e){
+  let interim = '';
+  for (let i = e.resultIndex; i < e.results.length; i++){
+    const r = e.results[i];
+    const txt = ((r[0] && r[0].transcript) || '').trim();
+    if (!txt) continue;
+    if (r.isFinal){
+      if (finalsDone.has(i)) continue;
+      finalsDone.add(i);
+      addLine('final', txt, now());
+      heard(txt, true);
+    } else {
+      interim += txt + ' ';
+    }
+  }
+  interim = interim.trim();
+  $('interim').textContent = interim;
+  if (interim) heard(interim, false);
+}
+
+// ---------- Sitzung ----------
+async function lockScreen(){
+  try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); }
+  catch (e){ logEvent('wakelock-fehler', e.message); }
+}
+
+function startSession(m){
+  mode = m; running = true; t0 = now(); tEnd = 0;
+  detach(rec); rec = null; active = false;
+  listening = false; everListened = false; deafSince = null;
+  restarts = 0; gaps = []; events = []; lines = []; errors = {}; recentRestarts = [];
+  $('log').innerHTML = ''; $('events').textContent = ''; $('interim').textContent = '';
+  $('reportBox').style.display = 'none';
+  $('warn').hidden = true;
+  if (m !== 'test'){ $('trialSec').hidden = true; trials = []; testSummary = ''; }
+  logEvent('sitzung', m + ' · verzögerung ' + $('delay').value + ' ms · neue instanz ' + $('fresh').checked + ' · continuous ' + $('cont').checked);
+  lockScreen();
+  startRec();
+  clearInterval(statTimer);
+  statTimer = setInterval(updateStats, 500);
+  setButtons(); updateStatus(); updateStats();
+}
+
+function stopSession(){
+  if (!running) return;
+  running = false; tEnd = now();
+  clearTimeout(trialTimer); clearTimeout(restartTimer); clearTimeout(fallbackTimer); clearInterval(statTimer);
+  restartTimer = null;
+  if (rec){ try { rec.stop(); } catch (_){} }
+  if (wakeLock){ wakeLock.release().catch(() => {}); wakeLock = null; }
+  listening = false;
+  trial = null;
+  $('promptBox').style.display = 'none';
+  $('interim').textContent = '';
+  logEvent('stopp');
+  updateStatus(); updateStats(); setButtons();
+}
+
+document.addEventListener('visibilitychange', () => {
+  logEvent(document.visibilityState === 'visible' ? 'sichtbar' : 'versteckt');
+  if (running && document.visibilityState === 'visible'){
+    lockScreen();
+    if (!active && !restartTimer) startRec();
+  }
+});
+
+// ---------- Ansage-Test ----------
+function shuffle(a){
+  for (let i = a.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function randomName(prev){
+  let n;
+  do {
+    n = DIRS[Math.floor(Math.random() * DIRS.length)] + ' ' +
+        NUMS[Math.floor(Math.random() * NUMS.length)] +
+        (Math.random() < 0.25 ? ' b' : '');
+  } while (n === prev);
+  return n;
+}
+
+function showPrompt(main, hint, live){
+  const b = $('promptBox');
+  b.style.display = 'block';
+  b.classList.toggle('live', !!live);
+  $('promptMain').textContent = main;
+  $('promptHint').textContent = hint;
+}
+
+function startTest(){
+  trials = shuffle(PAUSES.concat(PAUSES)).map(p => ({pause: p}));
+  let prev = '';
+  trials.forEach(tr => { tr.name = randomName(prev); prev = tr.name; });
+  trialIdx = -1; trial = null; testSummary = '';
+  $('trialBody').innerHTML = ''; $('summary').textContent = ''; $('trialSec').hidden = false;
+  startSession('test');
+  showPrompt('Gleich geht’s los', 'Still sein. Erscheint ein Volksname: sofort laut vorlesen.', false);
+  trialTimer = setTimeout(nextTrial, 4000);
+}
+
+function nextTrial(){
+  if (!running) return;
+  trialIdx++;
+  if (trialIdx >= trials.length){ finishTest(); return; }
+  trial = trials[trialIdx];
+  showPrompt('…', 'Still sein · ' + (trialIdx + 1) + '/' + trials.length, false);
+  trialTimer = setTimeout(firePrompt, trial.pause * 1000);
+}
+
+function firePrompt(){
+  if (!running || !trial) return;
+  trial.firedAt = now();
+  trial.mic = listening ? 'offen' : 'taub';
+  trial.heard = [];
+  showPrompt(trial.name, 'Jetzt vorlesen!', true);
+  if (navigator.vibrate) navigator.vibrate(150);
+  trialTimer = setTimeout(closeTrial, WINDOW_MS);
+}
+
+function heard(txt, isFinal){
+  if (!trial || trial.firedAt == null || trial.result) return;
+  const dt = now() - trial.firedAt;
+  if (dt <= WINDOW_MS) trial.heard.push({dt, txt, isFinal});
+}
+
+function classify(tr){
+  const want = norm(tr.name);
+  const dir = norm(tr.name.split(' ')[0]);
+  const hs = tr.heard || [];
+  const ns = hs.map(h => norm(h.txt));
+  if (ns.some(x => x.includes(want))) tr.result = 'treffer';
+  else if (ns.some(x => x.includes(dir))) tr.result = 'teilweise';
+  else if (ns.length) tr.result = 'falsch';
+  else tr.result = 'nichts';
+  const best = hs.filter(h => h.isFinal).pop() || hs[hs.length - 1];
+  tr.text = best ? best.txt : '';
+  tr.latency = hs.length ? hs[0].dt : null;
+}
+
+function closeTrial(){
+  if (!trial) return;
+  classify(trial);
+  renderTrial(trial, trialIdx);
+  nextTrial();
+}
+
+function renderTrial(tr, i){
+  const row = document.createElement('tr');
+  const cell = (v, cls) => { const td = document.createElement('td'); td.textContent = v; if (cls) td.className = cls; row.append(td); return td; };
+  cell(String(i + 1));
+  cell(tr.pause + ' s');
+  cell(tr.mic);
+  const td = cell('');
+  const a = document.createElement('div'); a.textContent = tr.name;
+  const b = document.createElement('div'); b.className = 'heard'; b.textContent = tr.text ? '„' + tr.text + '“' : '–';
+  td.append(a, b);
+  cell(LABEL[tr.result], 'k-' + tr.result);
+  $('trialBody').append(row);
+}
+
+function summarize(){
+  const done = trials.filter(t => t.result);
+  if (!done.length) return;
+  const c = k => done.filter(t => t.result === k).length;
+  const rate = arr => arr.length ? Math.round(100 * arr.filter(t => t.result === 'treffer').length / arr.length) + ' %' : '–';
+  testSummary = c('treffer') + '/' + done.length + ' Treffer · ' + c('teilweise') + ' teilweise · ' +
+    c('falsch') + ' falsch · ' + c('nichts') + ' nichts gehört — Trefferquote nach kurzer Pause (≤10 s): ' +
+    rate(done.filter(t => t.pause <= 10)) + ', nach langer Pause: ' + rate(done.filter(t => t.pause > 10));
+  $('summary').textContent = testSummary;
+}
+
+function finishTest(){
+  summarize();
+  stopSession();
+  showPrompt('Fertig', '„Protokoll kopieren“ und in den Chat kleben.', false);
+}
+
+// ---------- Anzeige ----------
+function updateStatus(){
+  $('dot').className = 'dot' + (running ? (listening ? ' on' : ' off') : '');
+  $('statusText').textContent = !running ? 'aus' : (listening ? 'hört zu' : (everListened ? 'taub' : 'startet …'));
+}
+
+function updateStats(){
+  if (!t0) return;
+  const end = running ? now() : tEnd;
+  const dur = end - t0;
+  const open = deafSince !== null ? Math.max(0, end - deafSince) : 0;
+  const ms = gaps.map(g => g.ms).sort((a, b) => a - b);
+  const deaf = ms.reduce((a, b) => a + b, 0) + open;
+  const max = Math.max(ms.length ? ms[ms.length - 1] : 0, open);
+  $('sDur').textContent = relT(end);
+  $('sRestarts').textContent = restarts;
+  $('sDeaf').textContent = sec(deaf);
+  $('sDeafPct').textContent = dur > 0 ? (100 * deaf / dur).toFixed(1).replace('.', ',') + ' %' : '–';
+  $('sMax').textContent = max ? sec(max) : '–';
+  $('sMed').textContent = ms.length ? sec(ms[Math.floor((ms.length - 1) / 2)]) : '–';
+  const errStr = Object.entries(errors).map(([k, v]) => k + ' ×' + v).join(' · ');
+  $('errs').textContent = errStr ? 'Fehlermeldungen: ' + errStr : '';
+}
+
+function setButtons(){
+  $('btnTest').disabled = running || !SR;
+  $('btnFree').disabled = running || !SR;
+  $('btnStop').disabled = !running;
+  $('btnCopy').disabled = !t0;
+}
+
+function warn(msg){ const w = $('warn'); w.hidden = false; w.textContent = msg; }
+
+// ---------- Bericht ----------
+function buildReport(){
+  updateStats();
+  const L = [];
+  L.push('Buzz Sprachtest · ' + new Date().toLocaleString('de-DE'));
+  L.push('Gerät: ' + navigator.userAgent);
+  L.push('Modus: ' + (mode === 'test' ? 'Ansage-Test' : 'Freies Sprechen') +
+         ' · Verzögerung ' + $('delay').value + ' ms · neue Instanz ' + ($('fresh').checked ? 'ja' : 'nein') +
+         ' · Dauerbetrieb ' + ($('cont').checked ? 'ja' : 'nein'));
+  L.push('Laufzeit ' + $('sDur').textContent + ' · Neustarts ' + restarts + ' · taub ' + $('sDeaf').textContent +
+         ' (' + $('sDeafPct').textContent + ') · längste Lücke ' + $('sMax').textContent + ' · Median ' + $('sMed').textContent);
+  if ($('errs').textContent) L.push($('errs').textContent);
+  const done = trials.filter(t => t.result);
+  if (done.length){
+    L.push('', 'Ansage-Test: ' + testSummary);
+    done.forEach((t, i) => L.push((i + 1) + '. Pause ' + t.pause + ' s · Mikro ' + t.mic + ' · ' + LABEL[t.result] +
+      ' · Soll „' + t.name + '“ · gehört „' + t.text + '“' + (t.latency != null ? ' nach ' + sec(t.latency) : '')));
+  }
+  L.push('', 'Mitschrift:');
+  lines.forEach(l => L.push(relT(l.t) + '  ' + l.text));
+  L.push('', 'Ereignisse (s):');
+  events.slice(-400).forEach(e => L.push((e.t / 1000).toFixed(2) + ' ' + e.type + (e.info ? ' ' + e.info : '')));
+  return L.join('\n');
+}
+
+// ---------- Start ----------
+if (!SR) warn('Dieser Browser kennt die Web Speech API nicht. Bitte in Chrome öffnen.');
+else if (!window.isSecureContext) warn('Läuft nur über https (z. B. GitHub Pages), nicht als lokale Datei.');
+
+$('btnTest').onclick = startTest;
+$('btnFree').onclick = () => { $('promptBox').style.display = 'none'; startSession('free'); };
+$('btnStop').onclick = () => { if (mode === 'test') summarize(); stopSession(); };
+$('btnCopy').onclick = async () => {
+  const txt = buildReport();
+  const box = $('reportBox');
+  try {
+    await navigator.clipboard.writeText(txt);
+    $('btnCopy').textContent = 'Kopiert ✓';
+    setTimeout(() => { $('btnCopy').textContent = 'Protokoll kopieren'; }, 2000);
+  } catch (_){
+    box.value = txt; box.style.display = 'block'; box.focus(); box.select();
+  }
+};
+setButtons();
+})();
+</script>
+</body>
+</html>
