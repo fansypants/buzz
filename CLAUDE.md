@@ -8,6 +8,8 @@ Live: https://fansypants.github.io/buzz/ – GitHub Pages aus `main` (Root). Was
 
 - `index.html` – die komplette App in einer Datei (~2600 Zeilen): `<style>` im Head, danach Markup (Views + Modals), dann ein einziges `<script type="module">`. Kein Build, kein npm, keine Tests, keine Abhängigkeiten außer dem Firebase-SDK vom CDN.
 - `manifest.json`, `icon-192.png`, `icon-512.png` – PWA-Manifest und Icons. Zwei weitere Icons stecken als base64 im `<head>`: sehr lange Zeilen, beim Greppen oder Ausgeben mit `cut -c1-200` o. ä. kürzen.
+- `sprachtest.html` – eigenständige Testseite fürs Sprachdiktat (nicht in der App verlinkt): misst Lücken der Web Speech API (Ansage-Test, freies Sprechen) und schickt im „Parser-Test“ Text an die Funktion `diktat`. Liest Völker und Standorte, schreibt nichts.
+- `functions/` + `firebase.json` + `.firebaserc` – Firebase-Funktion `diktat` (Region `europe-west3`): zerlegt einen Diktatabschnitt über die Claude-API in Einträge. Siehe „Funktionen“ unten.
 - `sw.js` – Service Worker, damit die App auch ohne Netz startet. **Netz zuerst**: Online kommt immer die aktuelle Version, nur ohne Netz (oder wenn das Netz länger als 3 s hängt) startet die App aus dem Cache. Hält App-Dateien und das Firebase-SDK von gstatic vor, Firestore- und Login-Anfragen fasst er nicht an. Neue Dateien, die offline gebraucht werden, in `VORAB` eintragen; bei einer neuen SDK-Version die `SDK`-Adresse mitziehen.
 
 ## Backend: Firebase
@@ -18,6 +20,14 @@ Live: https://fansypants.github.io/buzz/ – GitHub Pages aus `main` (Root). Was
 - **Schreibzugriffe nur über die Wrapper** `addDoc`, `setDoc`, `updateDoc`, `deleteDoc` aus dem Script (nach `uc`/`ud`), nie direkt über `fsSet`/`fsUpd`/`fsDel`. Online warten sie wie gewohnt auf die Server-Bestätigung, ohne Netz geben sie nach 2,5 s (danach 0,3 s) frei, damit nichts hängt. Sie zählen außerdem die ausstehenden Änderungen für die Statusanzeige („Offline · 3 ausstehend“).
 - Code nach einem `await` auf einen Schreibzugriff darf sich nicht darauf verlassen, dass der Server ihn schon hat.
 - Es gibt **keine Testdatenbank.** Wer lokal einloggt, arbeitet auf den echten Daten.
+
+## Funktionen (`functions/`)
+
+- `diktat` ist eine Callable Function: nur angemeldet und nur für UIDs in `ERLAUBT`. Sie schreibt nichts in Firestore, sondern gibt `{ergebnis: {aktionen, klaerung, aktuellesVolk}, usage, modell}` zurück.
+- Der Claude-API-Schlüssel liegt als Secret `ANTHROPIC_API_KEY` in Firebase (Secret Manager), nie im Repo oder im Browser.
+- Modell standardmäßig `claude-haiku-5-5`, wahlweise `claude-sonnet-5-5`. Werte in `MITTEL` und `FUTTER` entsprechen den Auswahllisten in `index.html`, Farben den Namen in `FARBEN`.
+- Feste Regeln (bestiftete Zellen brechen, Varroa als Standard-Abgangsursache, Jahrgang aus der Farbe) rechnet der Client, nicht Claude.
+- Erfordert den Blaze-Tarif. Deployen (z. B. aus der Google Cloud Shell): `npx firebase-tools functions:secrets:set ANTHROPIC_API_KEY`, dann `npx firebase-tools deploy --only functions`.
 
 ## Datenmodell
 
