@@ -659,11 +659,14 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js";
-import{getFirestore,collection,doc,onSnapshot,addDoc,setDoc,deleteDoc,updateDoc,serverTimestamp}from"https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
+import{getFirestore,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,setDoc as fsSet,deleteDoc as fsDel,updateDoc as fsUpd,serverTimestamp}from"https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
 import{getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut}from"https://www.gstatic.com/firebasejs/11.0.0/firebase-auth.js";
 const FC={apiKey:"AIzaSyCarmtDfnnMwbQJdo2Ikr4jcgckGTkppLY",authDomain:"buzz-1ed32.firebaseapp.com",projectId:"buzz-1ed32",storageBucket:"buzz-1ed32.firebasestorage.app",messagingSenderId:"1063921787528",appId:"1:1063921787528:web:6f3c587aafc824fae7b53d"};
 const app=initializeApp(FC);
-const db=getFirestore(app);
+// Offline: Firestore hält alle Daten zusätzlich lokal (IndexedDB) und schickt Änderungen nach, sobald wieder Netz da ist
+let db;
+try{db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});}
+catch(e){console.warn('Offline-Speicher nicht verfügbar',e);db=getFirestore(app);}
 const auth=getAuth(app);
 const provider=new GoogleAuthProvider();
 let currentUid=null;
@@ -671,6 +674,26 @@ let currentUid=null;
 // Helper: user-scoped collection path
 function uc(name){return collection(db,'users',currentUid,name);}
 function ud(name,id){return doc(db,'users',currentUid,name,id);}
+
+// Schreibzugriffe: Online warten sie wie gewohnt auf die Server-Bestätigung.
+// Ohne Netz gibt es keine Bestätigung – dann geben sie nach kurzer Zeit frei,
+// die Änderung ist lokal schon gespeichert und wird später automatisch hochgeladen.
+let _pending=0,_netSlow=false;
+function track(p){
+  _pending++;updSync();
+  let settled=false,timer;
+  const fin=()=>{settled=true;clearTimeout(timer);_pending--;updSync();};
+  p.then(()=>{_netSlow=false;fin();},e=>{fin();console.error('Speichern fehlgeschlagen',e);});
+  const wait=(!navigator.onLine||_netSlow)?300:2500;
+  return Promise.race([p,new Promise(r=>{timer=setTimeout(()=>{if(!settled)_netSlow=true;r();},wait);})]);
+}
+const addDoc=(col,data)=>{const ref=doc(col);return track(fsSet(ref,data)).then(()=>ref);};
+const setDoc=(ref,data)=>track(fsSet(ref,data));
+const updateDoc=(ref,data)=>track(fsUpd(ref,data));
+const deleteDoc=ref=>track(fsDel(ref));
+function updSync(){setSS(_pending?((!navigator.onLine||_netSlow)?'offline':'syncing'):(navigator.onLine?'ok':'offline'));}
+window.addEventListener('online',()=>{_netSlow=false;updSync();});
+window.addEventListener('offline',updSync);
 
 // Auth UI
 window.signInWithGoogle=async()=>{try{await signInWithPopup(auth,provider);}catch(e){alert('Anmeldung fehlgeschlagen: '+e.message);}};
@@ -768,7 +791,7 @@ window.selFarbe_=(name)=>{
 
 function fmtD(iso){if(!iso)return'';const[y,m,d]=iso.split('-');return d+'.'+m+'.'+y;}
 function today(){return new Date().toISOString().split('T')[0];}
-function setSS(s){const dot=document.getElementById('sync-dot'),lbl=document.getElementById('sync-label'),bar=document.getElementById('sync-bar');if(s==='syncing'){dot.className='sync-dot';lbl.textContent='Sync…';bar.className='syncing';}else if(s==='ok'){dot.className='sync-dot';lbl.textContent='Verbunden';bar.className='done';setTimeout(()=>bar.className='',600);}else{dot.className='sync-dot offline';lbl.textContent='Offline';}}
+function setSS(s){const dot=document.getElementById('sync-dot'),lbl=document.getElementById('sync-label'),bar=document.getElementById('sync-bar');if(s==='ok'&&(_pending||!navigator.onLine))s=(navigator.onLine&&!_netSlow)?'syncing':'offline';if(s==='offline'){dot.className='sync-dot offline';lbl.textContent=_pending?'Offline · '+_pending+' ausstehend':'Offline';bar.className='';return;}if(s==='syncing'){dot.className='sync-dot';lbl.textContent='Sync…';bar.className='syncing';}else if(s==='ok'){dot.className='sync-dot';lbl.textContent='Verbunden';bar.className='done';setTimeout(()=>bar.className='',600);}else{dot.className='sync-dot offline';lbl.textContent='Offline';}}
 function hideL(){document.getElementById('loading').style.display='none';}
 
 function startL(){
@@ -2571,9 +2594,9 @@ window.showVolkDetail = (vid) => {
 history.pushState(null,'',location.href);
 
 
+// Service Worker: hält App und Firebase-SDK vor, damit Buzz auch ohne Netz startet (siehe sw.js)
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.getRegistrations().then(regs=>{regs.forEach(r=>r.unregister());});
-  caches.keys().then(keys=>{keys.forEach(k=>caches.delete(k));});
+  navigator.serviceWorker.register('sw.js').catch(e=>console.warn('Service Worker nicht registriert',e));
 }
 </script>
 <div id="print-area"></div>

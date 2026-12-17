@@ -8,13 +8,15 @@ Live: https://fansypants.github.io/buzz/ – GitHub Pages aus `main` (Root). Was
 
 - `index.html` – die komplette App in einer Datei (~2600 Zeilen): `<style>` im Head, danach Markup (Views + Modals), dann ein einziges `<script type="module">`. Kein Build, kein npm, keine Tests, keine Abhängigkeiten außer dem Firebase-SDK vom CDN.
 - `manifest.json`, `icon-192.png`, `icon-512.png` – PWA-Manifest und Icons. Zwei weitere Icons stecken als base64 im `<head>`: sehr lange Zeilen, beim Greppen oder Ausgeben mit `cut -c1-200` o. ä. kürzen.
-- `sw.js` – **wird nicht benutzt.** `index.html` meldet am Ende des Scripts alle Service Worker ab und leert alle Caches. Nicht stillschweigend „reparieren“ oder löschen, erst fragen.
+- `sw.js` – Service Worker, damit die App auch ohne Netz startet. **Netz zuerst**: Online kommt immer die aktuelle Version, nur ohne Netz (oder wenn das Netz länger als 3 s hängt) startet die App aus dem Cache. Hält App-Dateien und das Firebase-SDK von gstatic vor, Firestore- und Login-Anfragen fasst er nicht an. Neue Dateien, die offline gebraucht werden, in `VORAB` eintragen; bei einer neuen SDK-Version die `SDK`-Adresse mitziehen.
 
 ## Backend: Firebase
 
 - SDK 11.0.0 von `www.gstatic.com`. Login mit Google (`signInWithPopup`), Daten in Firestore (Projekt `buzz-1ed32`).
 - Die Config `FC` im Code ist der öffentliche Web-Key, das ist bei Firebase so vorgesehen. Geschützt werden die Daten durch die Firestore-Regeln. Die liegen in der Firebase-Konsole, **nicht** im Repo.
-- Keine Offline-Persistenz (`getFirestore` ohne lokalen Cache): Ohne Netz zeigt die App nach 8 s „offline“.
+- Offline-fähig: Firestore läuft mit `persistentLocalCache` (IndexedDB). Daten sind beim Start sofort aus dem lokalen Speicher da, Änderungen ohne Netz werden lokal gespeichert und automatisch hochgeladen, sobald wieder Netz da ist.
+- **Schreibzugriffe nur über die Wrapper** `addDoc`, `setDoc`, `updateDoc`, `deleteDoc` aus dem Script (nach `uc`/`ud`), nie direkt über `fsSet`/`fsUpd`/`fsDel`. Online warten sie wie gewohnt auf die Server-Bestätigung, ohne Netz geben sie nach 2,5 s (danach 0,3 s) frei, damit nichts hängt. Sie zählen außerdem die ausstehenden Änderungen für die Statusanzeige („Offline · 3 ausstehend“).
+- Code nach einem `await` auf einen Schreibzugriff darf sich nicht darauf verlassen, dass der Server ihn schon hat.
 - Es gibt **keine Testdatenbank.** Wer lokal einloggt, arbeitet auf den echten Daten.
 
 ## Datenmodell
