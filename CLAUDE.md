@@ -9,7 +9,7 @@ Live: https://fansypants.github.io/buzz/ – GitHub Pages aus `main` (Root). Was
 - `index.html` – die komplette App in einer Datei (~2600 Zeilen): `<style>` im Head, danach Markup (Views + Modals), dann ein einziges `<script type="module">`. Kein Build, kein npm, keine Tests, keine Abhängigkeiten außer dem Firebase-SDK vom CDN.
 - `manifest.json`, `icon-192.png`, `icon-512.png` – PWA-Manifest und Icons. Zwei weitere Icons stecken als base64 im `<head>`: sehr lange Zeilen, beim Greppen oder Ausgeben mit `cut -c1-200` o. ä. kürzen.
 - `sprachtest.html` – eigenständige Testseite fürs Sprachdiktat (nicht in der App verlinkt): misst Lücken der Web Speech API (Ansage-Test, freies Sprechen) und schickt im „Parser-Test“ Text an die Funktion `diktat`. Liest Völker und Standorte, schreibt nichts.
-- `functions/` + `firebase.json` + `.firebaserc` – Firebase-Funktion `diktat` (Region `europe-west3`): zerlegt einen Diktatabschnitt über die Claude-API in Einträge. Siehe „Funktionen“ unten.
+- `functions/` + `firebase.json` + `.firebaserc` – Firebase-Funktionen (Region `europe-west3`): `diktat` zerlegt einen Diktatabschnitt über die Claude-API in Einträge, `sprich` macht aus Rückfragen Sprache. Siehe „Funktionen“ unten.
 - `sw.js` – Service Worker, damit die App auch ohne Netz startet. **Netz zuerst**: Online kommt immer die aktuelle Version, nur ohne Netz (oder wenn das Netz länger als 3 s hängt) startet die App aus dem Cache. Hält App-Dateien und das Firebase-SDK von gstatic vor, Firestore- und Login-Anfragen fasst er nicht an. Neue Dateien, die offline gebraucht werden, in `VORAB` eintragen; bei einer neuen SDK-Version die `SDK`-Adresse mitziehen.
 
 ## Backend: Firebase
@@ -27,6 +27,7 @@ Live: https://fansypants.github.io/buzz/ – GitHub Pages aus `main` (Root). Was
 - Der Claude-API-Schlüssel liegt als Secret `ANTHROPIC_API_KEY` in Firebase (Secret Manager), nie im Repo oder im Browser.
 - Modell standardmäßig `claude-haiku-5-5`, wahlweise `claude-sonnet-5-5`. Werte in `MITTEL` und `FUTTER` entsprechen den Auswahllisten in `index.html`, Farben den Namen in `FARBEN`.
 - Feste Regeln (bestiftete Zellen brechen, Varroa als Standard-Abgangsursache, Jahrgang aus der Farbe) rechnet der Client, nicht Claude.
+- `sprich` ist ebenfalls Callable (gleiche `ERLAUBT`-Prüfung): Text (max. 400 Zeichen) → MP3 als base64 (`{audio}`) über Google Cloud Text-to-Speech, Stimmen Chirp 3 HD `de-DE-Chirp3-HD-…` (Auswahl in `STIMMEN`). Kein eigener Schlüssel, läuft mit dem Dienstkonto der Funktion; die Text-to-Speech-API muss im Projekt aktiviert sein.
 - Erfordert den Blaze-Tarif. Deployen (z. B. aus der Google Cloud Shell): `npx firebase-tools functions:secrets:set ANTHROPIC_API_KEY`, dann `npx firebase-tools deploy --only functions`.
 
 ## Datenmodell
@@ -55,7 +56,7 @@ Feldnamen nie umbenennen oder umdeuten, ohne die bestehenden Dokumente mitzudenk
 - Start über den Knopf „Diktat“ in der Standansicht (`diktatStart`). Vollbild mit Sperre (Entsperren durch Gedrückthalten), Wake Lock, Web Speech API mit Neustart nach Pausen. Die Zurück-Taste tut während der Sitzung nichts, nur „Beenden“ (`diktatEnde`).
 - Jeder erkannte Satz geht der Reihe nach an die Funktion `diktat`; das Firebase-Functions-SDK wird erst beim Diktat per `import()` geladen, damit der Offline-Start nicht davon abhängt.
 - `dkAktion` schreibt genau wie die Formulare: Durchsicht (pro Sitzung und Volk **ein** Eintrag, spätere Angaben ergänzen ihn), Windel rein/Ergebnis (Ergebnis über `diagNaturAbschluss`, dieselbe Auswertung wie das Formular), Behandlung (hakt `varroa-behandeln`/`tub-*` ab), Fütterung, Königin, Aufgabe, tot (Standardursache `varroa`), vereinigt, umbenannt, neues Volk (Jungvolk, Ableger von heute), Ernte, Korrektur (macht den gemeinten Eintrag rückgängig und führt ihn mit dem richtigen Volk neu aus).
-- Rückfragen werden sofort vorgelesen (Mikro pausiert solange) und als offene Fragen an Claude mitgeschickt; beantwortet Claude sie, schließen sie sich. Offene Rückfragen werden beim Beenden zu Aufgaben (`autoTyp: 'diktat-klaerung'`).
+- Rückfragen werden sofort vorgelesen, der Reihe nach (`dkSprich` → `dkAbspielen`): Stimme kommt von `sprich`, solange das Mikro noch läuft; aus ist es nur während der Wiedergabe. Klappt `sprich` nicht oder ist „Stimme: Handy“ gewählt, liest die Handy-Stimme (`speechSynthesis`). Gewählte Stimme in `localStorage` `buzz_dk_stimme`. Rückfragen gehen außerdem als offene Fragen an Claude mit; beantwortet Claude sie, schließen sie sich. Offene Rückfragen werden beim Beenden zu Aufgaben (`autoTyp: 'diktat-klaerung'`).
 - Jeder Eintrag der Sitzung hat „rückgängig“ (außer Windelergebnis).
 
 ## Fachlogik – nur nach Rücksprache ändern

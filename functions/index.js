@@ -5,6 +5,7 @@
 const {onCall, HttpsError} = require('firebase-functions/v2/https');
 const {defineSecret} = require('firebase-functions/params');
 const logger = require('firebase-functions/logger');
+const {applicationDefault} = require('firebase-admin/app');
 
 const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
 
@@ -260,4 +261,40 @@ exports.diktat = onCall({
     antwort.hinweis = 'Kein Werkzeugaufruf (stop_reason ' + j.stop_reason + ')' + (text ? ': ' + text.slice(0, 300) : '');
   }
   return antwort;
+});
+
+// Rückfragen mit natürlicher Stimme vorlesen: Google Cloud Text-to-Speech, Chirp-3-HD-Stimmen.
+// Läuft mit dem Dienstkonto der Funktion im eigenen Projekt, kein weiterer Schlüssel.
+// Voraussetzung: Text-to-Speech-API im Projekt aktiviert (gcloud services enable texttospeech.googleapis.com).
+const STIMMEN = ['Charon', 'Kore', 'Puck', 'Aoede'];
+
+exports.sprich = onCall({
+  region: 'europe-west3',
+  timeoutSeconds: 20,
+  memory: '256MiB',
+  maxInstances: 2
+}, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Nicht angemeldet.');
+  if (!ERLAUBT.includes(req.auth.uid)) throw new HttpsError('permission-denied', 'Dieses Konto ist nicht freigeschaltet.');
+  const d = req.data || {};
+  const text = kurz(d.text, 400).trim();
+  if (!text) throw new HttpsError('invalid-argument', 'Kein Text.');
+  const stimme = STIMMEN.includes(d.stimme) ? d.stimme : STIMMEN[0];
+  const {access_token: token} = await applicationDefault().getAccessToken();
+  const res = await fetch('https://texttospeech.googleapis.com/v1/text:synthesize', {
+    method: 'POST',
+    headers: {'authorization': 'Bearer ' + token, 'content-type': 'application/json'},
+    body: JSON.stringify({
+      input: {text},
+      voice: {languageCode: 'de-DE', name: 'de-DE-Chirp3-HD-' + stimme},
+      audioConfig: {audioEncoding: 'MP3'}
+    })
+  });
+  if (!res.ok) {
+    const fehler = await res.text();
+    logger.error('Sprachausgabe Fehler', res.status, fehler.slice(0, 500));
+    throw new HttpsError('internal', 'Sprachausgabe meldet ' + res.status + ': ' + fehler.slice(0, 200));
+  }
+  const j = await res.json();
+  return {audio: j.audioContent || ''};
 });

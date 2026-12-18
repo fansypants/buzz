@@ -309,6 +309,8 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 .dk-z button, .dk-frage button { flex:none; }
 .dk-fuss { display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:10px; border-top:1px solid var(--border); }
 .dk-opt { display:flex; align-items:center; gap:6px; font-size:14px; color:var(--text2); }
+.dk-optionen { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.dk-stimme { font:inherit; font-size:14px; color:var(--text); background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius-sm); padding:6px 8px; max-width:100%; }
 .dk-ende { font:inherit; font-weight:600; padding:12px 20px; border-radius:var(--radius-sm); border:1px solid var(--red); color:var(--red); background:var(--bg2); }
 .dk-sperre { position:absolute; inset:0; display:flex; align-items:flex-end; justify-content:center; padding-bottom:calc(env(safe-area-inset-bottom) + 78px); }
 .dk-sperre[hidden] { display:none; }
@@ -701,7 +703,16 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
   <div class="dk-fragen" id="dk-fragen"></div>
   <div class="dk-liste" id="dk-liste"></div>
   <div class="dk-fuss">
-    <label class="dk-opt"><input type="checkbox" id="dk-vorlesen" onchange="dkVorlesenSpeichern()"> Rückfragen vorlesen</label>
+    <div class="dk-optionen">
+      <label class="dk-opt"><input type="checkbox" id="dk-vorlesen" onchange="dkVorlesenSpeichern()"> Rückfragen vorlesen</label>
+      <select class="dk-stimme" id="dk-stimme" onchange="dkStimmeWahl()">
+        <option value="Charon">Stimme: Charon (m)</option>
+        <option value="Kore">Stimme: Kore (w)</option>
+        <option value="Puck">Stimme: Puck (m)</option>
+        <option value="Aoede">Stimme: Aoede (w)</option>
+        <option value="handy">Stimme: Handy</option>
+      </select>
+    </div>
     <button class="dk-ende" onclick="diktatEnde()">Beenden</button>
   </div>
   <div class="dk-sperre" id="dk-sperre" hidden><button class="dk-entsperren" id="dk-entsperren">Gedrückt halten zum Entsperren</button></div>
@@ -2632,9 +2643,10 @@ const DK_MODELL='claude-haiku-5-5';
 const DK_RICHT={N:'Nord',O:'Ost',S:'Süd',W:'West'};
 let dk=null,_dkCall=null;
 const dkEl=id=>document.getElementById(id);
-async function dkCallable(){
+async function dkFn(){
   // erst beim Diktat laden: die App startet weiter ohne Netz
-  if(!_dkCall){const m=await import('https://www.gstatic.com/firebasejs/11.0.0/firebase-functions.js');_dkCall=m.httpsCallable(m.getFunctions(app,'europe-west3'),'diktat',{timeout:60000});}
+  if(!_dkCall){const m=await import('https://www.gstatic.com/firebasejs/11.0.0/firebase-functions.js'),f=m.getFunctions(app,'europe-west3');
+    _dkCall={diktat:m.httpsCallable(f,'diktat',{timeout:60000}),sprich:m.httpsCallable(f,'sprich',{timeout:20000})};}
   return _dkCall;
 }
 // „SO 2b“ vorlesen als „Südost 2 b“
@@ -2714,16 +2726,36 @@ function dkRecStart(){
   s.rec=r;s.aktiv=true;
   try{r.start();}catch(e){s.aktiv=false;setTimeout(dkRecStart,800);}
 }
+// Vorlesen der Reihe nach: natürliche Cloud-Stimme (Funktion „sprich“), bei Problemen die Handy-Stimme.
+// Die Stimme wird geholt, während das Mikro noch läuft; aus ist es nur, solange Buzz wirklich spricht.
 function dkSprich(text){
-  const s=dk;if(!s||!text||!dkEl('dk-vorlesen').checked||!('speechSynthesis' in window))return;
-  s.spricht=true;dkStatus();
-  try{s.rec&&s.rec.abort();}catch(_){} // Mikro aus, sonst diktiert sich Buzz selbst
-  let fertig=false;
-  const weiter=()=>{if(fertig)return;fertig=true;if(dk!==s)return;s.spricht=false;dkStatus();dkRecStart();};
-  const u=new SpeechSynthesisUtterance(dkSprechText(text));u.lang='de-DE';u.onend=weiter;u.onerror=weiter;
-  try{speechSynthesis.cancel();speechSynthesis.speak(u);}catch(_){weiter();}
-  setTimeout(()=>{if(!speechSynthesis.speaking)weiter();},20000);
+  const s=dk;if(!s||!text||!dkEl('dk-vorlesen').checked)return;
+  const t=dkSprechText(text),stimme=dkEl('dk-stimme').value;
+  const ton=stimme==='handy'?Promise.resolve(''):dkFn().then(f=>f.sprich({text:t,stimme})).then(r=>(r.data&&r.data.audio)||'').catch(e=>{console.warn('Sprachausgabe',e);return '';});
+  s.sprOffen=(s.sprOffen||0)+1;
+  s.sprKette=(s.sprKette||Promise.resolve()).then(async()=>{const b64=await ton;await dkAbspielen(s,t,b64);});
 }
+function dkAbspielen(s,t,b64){
+  return new Promise(ok=>{
+    if(dk!==s){ok();return;}
+    s.spricht=true;dkStatus();
+    try{s.rec&&s.rec.abort();}catch(_){} // Mikro aus, sonst diktiert sich Buzz selbst
+    let fertig=false,ersatz=false;
+    const weiter=()=>{if(fertig)return;fertig=true;s.audio=null;s.sprOffen--;
+      if(dk===s&&!s.sprOffen){s.spricht=false;dkStatus();dkRecStart();}ok();};
+    const handy=()=>{if(ersatz||fertig)return;ersatz=true;
+      if(!('speechSynthesis' in window)){weiter();return;}
+      const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';u.onend=weiter;u.onerror=weiter;
+      try{speechSynthesis.cancel();speechSynthesis.speak(u);}catch(_){weiter();}
+      setTimeout(()=>{if(!speechSynthesis.speaking)weiter();},20000);};
+    if(!b64){handy();return;}
+    const a=new Audio('data:audio/mpeg;base64,'+b64);s.audio=a;
+    a.onended=weiter;a.onerror=handy;
+    a.play().catch(handy);
+    setTimeout(()=>{if(!ersatz){try{a.pause();}catch(_){}weiter();}},45000);
+  });
+}
+
 async function dkWach(){try{if(dk&&'wakeLock' in navigator)dk.wake=await navigator.wakeLock.request('screen');}catch(_){}}
 document.addEventListener('visibilitychange',()=>{if(dk&&document.visibilityState==='visible'){dkWach();dkRecStart();}});
 window.addEventListener('online',dkStatus);window.addEventListener('offline',dkStatus);
@@ -2737,7 +2769,7 @@ function dkSenden(text){
 async function dkVerarbeite(s,text,satz){
   let d;
   try{
-    const call=await dkCallable();
+    const call=(await dkFn()).diktat;
     const r=await call({text,stand:s.stand,modell:DK_MODELL,aktuellesVolk:s.aktuellesVolk,
       voelker:voelker.map(v=>({name:v.name,ort:v.ort})),standorte:standorteListe,
       letzteAktionen:s.letzte.slice(-6).map(a=>({id:a.id,typ:a.typ,volk:a.volk||''})),
@@ -2975,16 +3007,20 @@ window.diktatStart=()=>{
   dkEl('dk-stand').textContent=activeStandort;dkEl('dk-anker').textContent='–';dkEl('dk-live').textContent='';dkEl('dk-liste').innerHTML='';dkFragenRender();
   let vl='1';try{vl=localStorage.getItem('buzz_dk_vorlesen')||'1';}catch(_){}
   dkEl('dk-vorlesen').checked=vl!=='0';
+  let st='Charon';try{st=localStorage.getItem('buzz_dk_stimme')||'Charon';}catch(_){}
+  dkEl('dk-stimme').value=[...dkEl('dk-stimme').options].some(o=>o.value===st)?st:'Charon';
   dkEl('diktat').classList.add('open');
   dkStatus();dkSperren();dkWach();dkRecStart();
-  dkCallable().catch(()=>{});
+  dkFn().then(f=>{const st=dkEl('dk-stimme').value;if(st!=='handy'&&dkEl('dk-vorlesen').checked&&navigator.onLine)f.sprich({text:'Hallo',stimme:st}).catch(()=>{});}).catch(()=>{});
 };
 window.dkVorlesenSpeichern=()=>{try{localStorage.setItem('buzz_dk_vorlesen',dkEl('dk-vorlesen').checked?'1':'0');}catch(_){}};
+window.dkStimmeWahl=()=>{try{localStorage.setItem('buzz_dk_stimme',dkEl('dk-stimme').value);}catch(_){}dkSprich('So klinge ich. SO 2: gebrochen oder stehen gelassen?');};
 window.diktatEnde=async()=>{
   const s=dk;if(!s||s.endet)return;
   s.endet=true;s.laeuft=false;dkStatus();
   try{s.rec&&s.rec.abort();}catch(_){}
   try{speechSynthesis.cancel();}catch(_){}
+  try{s.audio&&s.audio.pause();}catch(_){}
   await s.kette.catch(()=>{});
   // unbeantwortete Rückfragen gehen nicht verloren: als Aufgabe beim Volk
   const offen=s.fragen.filter(f=>f.offen);
