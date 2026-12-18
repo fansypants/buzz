@@ -38,6 +38,7 @@ Alles nutzerbezogen unter `users/{uid}/…`, Zugriff über `uc(name)` (Collectio
 - `standorte` – referenziert über den **Namen**: `volk.ort` ist der Standortname. Umbenennen muss alle Völker mitziehen. `ernten: [{datum, eimer}]` hält die Honigernte pro Stand (aus dem Diktat, angezeigt in der Standansicht). `gps: {lat, lng, gen, datum}` ist der Ort des Stands (`gen` = Messgenauigkeit in m). Einzelne Felder nur mit `updateDoc` ändern, ein `setDoc` auf einen bestehenden Stand löscht Ernten und GPS.
 - `voelker` – `archiviert: true` heißt abgegangen. `voelkerAlle` enthält alle, `voelker` nur die aktiven.
 - `aufgaben` – `text`, `volkId` (leer = ohne Volk), `datum`, `done`, `dringend`, optional `autoTyp` (`diagnose-ziehen`, `varroa-behandeln`, `tub-flugling`, `tub-brutling`, `diktat-klaerung`).
+- `arzneimittel` – gekaufte Varroa-Mittel fürs Bestandsbuch: `wirkstoff` (`Ameisensäure`, `Oxalsäure`, `Milchsäure`, `Thymol`, `Andere`), `datum` (Kauf), `praeparat`, `charge`, `beleg`, `lieferant`, `dosis` (Menge pro Volk, wenn die Behandlung keine hat), `wartezeit`, `menge`, `tierarzt`. Eigener Listener in `startL`, zählt nicht zu den vier, auf die `renderAll` wartet. Neue Collection: Die Firestore-Regeln müssen sie zulassen.
 - `eintraege` – Zeitleiste pro Volk (`volkId`), Feld `typ`: `inspektion`, `varroa` (Behandlung), `diagnose` (Gemülldiagnose), `tub`, `fuetterung`, `ernte`, `koenigin`, `abgang`, `erstellt`, `aufgabe`.
 
 Datumsfelder sind ISO-Strings `YYYY-MM-DD`. Gerechnet wird mit `addDaysIso` / `diffDaysIso` (mit `T12:00`, gegen Zeitzonen-Verschiebungen).
@@ -51,6 +52,12 @@ Feldnamen nie umbenennen oder umdeuten, ohne die bestehenden Dokumente mitzudenk
 - Android-Zurück: `popstate`-Handler am Ende des Scripts. Dort werden `showStandortDetail` und `showVolkDetail` zusätzlich mit `history.pushState` umwickelt. Wer sie ändert, muss beide Stellen kennen.
 - Das Script ist ein Modul. Alles, was aus `onclick="…"` aufgerufen wird, muss deshalb an `window` hängen (`window.saveVolk = …`).
 - „App herunterladen“ (`downloadApp`) speichert das aktuelle DOM samt gerenderter Daten, nicht den Quelltext.
+
+## Bestandsbuch (`bb…` im Script)
+
+- Menü (Avatar) → „💊 Bestandsbuch“: Halter (nur `localStorage` `buzz_bb_halter`), gekaufte Mittel, Anwendungen pro Jahr, „Drucken / als PDF speichern“ (A4 quer über die benannte Seite `@page quer`).
+- Anwendungen = alle `varroa`-Einträge außer Mittel „Teilen & Behandeln“, zusammengefasst nach Datum, Stand, Mittel, gekauftem Mittel und Menge. Zugeordnet wird das zuletzt vor dem Behandlungsdatum gekaufte Mittel mit gleichem Wirkstoff (`bbBezugFuer`), nichts wird in die Einträge geschrieben. Behandlungsdauer aus `behDauer` (0 → 1).
+- Spalten nach dem Muster der LWG Bayern (VO (EU) 2019/6, Art. 108).
 
 ## Stand per GPS (`gps…` im Script)
 
