@@ -307,6 +307,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 .dk-z { font-size:15px; padding:2px 0; display:flex; gap:8px; justify-content:space-between; align-items:flex-start; }
 .dk-z.frage { color:var(--orange); } .dk-z.fehler { color:var(--red); } .dk-z.leer { color:var(--text2); font-size:13px; }
 .dk-z.weg { text-decoration:line-through; color:var(--text2); }
+.dk-z.antwort { color:#2F5E7A; }
 .dk-z button, .dk-frage button { flex:none; }
 .dk-fuss { display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:10px; border-top:1px solid var(--border); }
 .dk-opt { display:flex; align-items:center; gap:6px; font-size:14px; color:var(--text2); }
@@ -2648,7 +2649,7 @@ const dkEl=id=>document.getElementById(id);
 async function dkFn(){
   // erst beim Diktat laden: die App startet weiter ohne Netz
   if(!_dkCall){const m=await import('https://www.gstatic.com/firebasejs/11.0.0/firebase-functions.js'),f=m.getFunctions(app,'europe-west3');
-    _dkCall={diktat:m.httpsCallable(f,'diktat',{timeout:60000}),sprich:m.httpsCallable(f,'sprich',{timeout:20000})};}
+    _dkCall={diktat:m.httpsCallable(f,'diktat',{timeout:60000}),sprich:m.httpsCallable(f,'sprich',{timeout:20000}),frage:m.httpsCallable(f,'frage',{timeout:60000})};}
   return _dkCall;
 }
 // „SO 2b“ vorlesen als „Südost 2 b“
@@ -2660,7 +2661,7 @@ function dkVolk(s,name,stand){if(!name)return null;const st=stand||s.stand;retur
 /* Anzeige */
 function dkStatus(){
   const s=dk;if(!s)return;
-  const sw=dkStartwort(),hoer=!sw?['an','hört zu']:s.modus==='auf'?['an','nimmt auf']:s.modus==='antwort'?['an','wartet auf Antwort']:['wartet','wartet auf „Eintrag“'];
+  const sw=dkStartwort(),hoer=s.frageNaechste?['an','hört deine Frage']:!sw?['an','hört zu']:s.modus==='auf'?['an','nimmt auf']:s.modus==='antwort'?['an','wartet auf Antwort']:['wartet','wartet auf „Eintrag“'];
   const z=s.endet?['','wird abgeschlossen …']:s.spricht?['spricht','spricht …']:s.hoert?hoer:['aus',navigator.onLine?'Mikro aus':'kein Netz'];
   dkEl('dk-dot').className='dk-dot '+z[0];dkEl('dk-status').textContent=z[1];
   dkEl('dk-live').classList.toggle('wartet',sw&&s.modus==='warten');
@@ -2771,8 +2772,19 @@ window.addEventListener('online',dkStatus);window.addEventListener('offline',dkS
    Nach einer Rückfrage zählt der nächste Satz auch ohne Startwort als Antwort (20 s lang). */
 const DK_START=/^\s*(?:neuer\s+)?ein\s?trag\b[\s,.:;!?-]*/i,DK_STOPP=/[\s,.;:!?-]*\b(?:ende|pause)[\s.!?]*$/i;
 const dkStartwort=()=>dkEl('dk-startwort').checked;
+const DK_FRAGE=/^\s*frage\b[\s,.:;!?-]*/i,DK_STILLE=120000;
 function dkEingang(t){
   const s=dk;if(!s)return;
+  // „Frage …“ am Satzanfang: Antwort aus den Daten des Stands, nichts wird eingetragen
+  const fq=t.match(DK_FRAGE);
+  if(fq||s.frageNaechste){
+    clearTimeout(s.frageT);s.frageNaechste=false;
+    let q=fq?t.slice(fq[0].length):t;const e=q.match(DK_STOPP);if(e)q=q.slice(0,e.index);
+    if(q.trim())dkFrage(q.trim());
+    else{s.frageNaechste=true;s.frageT=setTimeout(()=>{if(dk===s){s.frageNaechste=false;dkStatus();}},20000);}
+    if(s.modus==='antwort'||(e&&s.modus==='auf'))dkModus('warten');else dkStatus();
+    return;
+  }
   if(!dkStartwort()){dkSenden(t);return;}
   let rest=t,stopp=false;
   const m=rest.match(DK_START);
@@ -2782,9 +2794,11 @@ function dkEingang(t){
   if(e){rest=rest.slice(0,e.index);stopp=true;}
   if(rest.trim())dkSenden(rest);
   if(stopp||s.modus==='antwort')dkModus('warten');
+  else if(s.modus==='auf'){clearTimeout(s.stilleT);s.stilleT=setTimeout(()=>{if(dk===s&&s.modus==='auf')dkModus('warten');},DK_STILLE);}
 }
 function dkModus(m){
-  const s=dk;if(!s)return;const vor=s.modus;s.modus=m;clearTimeout(s.antwortT);
+  const s=dk;if(!s)return;const vor=s.modus;s.modus=m;clearTimeout(s.antwortT);clearTimeout(s.stilleT);
+  if(m==='auf')s.stilleT=setTimeout(()=>{if(dk===s&&s.modus==='auf')dkModus('warten');},DK_STILLE);
   if(m==='antwort')s.antwortT=setTimeout(()=>{if(dk===s&&s.modus==='antwort'){s.modus='warten';dkStatus();}},20000);
   if(vor!==m&&(m==='auf'||vor==='auf'))dkPiep(m==='auf');
   dkStatus();
@@ -2798,6 +2812,40 @@ function dkPiep(auf){
       g.gain.setValueAtTime(.0001,a);g.gain.exponentialRampToValueAtTime(.3,a+.01);g.gain.exponentialRampToValueAtTime(.0001,a+.12);
       o.connect(g).connect(ac.destination);o.start(a);o.stop(a+.13);});
   }catch(_){}
+}
+
+/* Fragen am Stand: Daten des Stands kompakt als Text (Völker, Varroa-Status wie in der App, offene Aufgaben, Einträge der letzten 12 Monate) */
+const DK_OHNE=['id','volkId','typ','datum','ts','erstelltAm','refId','geaendert'];
+function dkEintragKurz(e){
+  const f=Object.entries(e).filter(([k,v])=>!DK_OHNE.includes(k)&&v!==''&&v!=null&&v!==false&&!(Array.isArray(v)&&!v.length))
+    .map(([k,v])=>k+'='+(typeof v==='object'?JSON.stringify(v):typeof v==='number'?Math.round(v*10)/10:v)).join(', ');
+  return (e.datum+' '+tlLabel(e.typ)+(f?': '+f:'')).slice(0,400);
+}
+function dkFrageDaten(stand){
+  const t=today(),ab=addDaysIso(t,-365),tmp=document.createElement('div');
+  const vs=alpha(voelker.filter(v=>v.ort===stand),'name');
+  const teile=vs.map(v=>{
+    let st='';try{tmp.innerHTML=varroaStatusKarte(v)||'';st=tmp.textContent.replace(/\s+/g,' ').trim();}catch(_){}
+    const es=eintraege.filter(e=>e.volkId===v.id&&e.datum&&e.datum>=ab).sort((a,b)=>a.datum<b.datum?-1:a.datum>b.datum?1:0).map(dkEintragKurz);
+    const af=aufgaben.filter(a=>a.volkId===v.id&&!a.done).map(a=>(a.datum||'ohne Datum')+' '+a.text+(istDringend(a)?' (dringend)':''));
+    return '### '+v.name+' ('+(getVolkTyp(v)==='JV'?'Jungvolk':'Wirtschaftsvolk')+(v.koeniginFarbe?', Königin '+v.koeniginFarbe+(v.koeniginJahr?' '+v.koeniginJahr:''):'')+')\n'+
+      'Varroa-Status laut App: '+(st||'keine Meldung')+'\nOffene Aufgaben: '+(af.join('; ')||'keine')+'\nEinträge der letzten 12 Monate:\n'+(es.join('\n')||'keine');
+  });
+  const so=standorteObj[stand]||{},ern=(so.ernten||[]).map(x=>x.datum+': '+x.eimer+' Eimer').join('; ');
+  const ohne=aufgaben.filter(a=>!a.done&&!a.volkId).map(a=>(a.datum||'ohne Datum')+' '+a.text);
+  return 'Völker am Stand ('+vs.length+'): '+vs.map(v=>v.name).join(', ')+'\nErnten am Stand: '+(ern||'keine')+
+    '\nAufgaben ohne Volk (alle Stände): '+(ohne.join('; ')||'keine')+'\n\n'+teile.join('\n\n');
+}
+function dkFrage(q){
+  const s=dk;if(!s||s.endet)return;
+  const satz=dkSatz('Frage: '+q);
+  s.kette=s.kette.then(async()=>{
+    let r;
+    try{r=(await (await dkFn()).frage({frage:q,stand:s.stand,heute:today(),modell:DK_MODELL,daten:dkFrageDaten(s.stand)})).data||{};}
+    catch(e){dkZeile(satz,'fehler',(navigator.onLine?'Keine Antwort':'Kein Netz')+' – bitte nochmal fragen');if(dk===s)dkSprich('Das hat nicht geklappt. Frag bitte nochmal.');console.error('Diktat',e);return;}
+    const a=String(r.antwort||'').trim()||'Dazu habe ich keine Antwort.';
+    dkZeile(satz,'antwort',a);if(dk===s)dkSprich(a);
+  }).catch(e=>console.error('Diktat',e));
 }
 
 /* Satz für Satz an Claude, der Reihe nach (der Anker hängt vom vorigen Satz ab) */
@@ -3065,7 +3113,7 @@ window.diktatEnde=async()=>{
   try{s.rec&&s.rec.abort();}catch(_){}
   try{speechSynthesis.cancel();}catch(_){}
   try{s.audio&&s.audio.pause();}catch(_){}
-  clearTimeout(s.antwortT);try{s.ac&&s.ac.close();}catch(_){}
+  clearTimeout(s.antwortT);clearTimeout(s.stilleT);clearTimeout(s.frageT);try{s.ac&&s.ac.close();}catch(_){}
   await s.kette.catch(()=>{});
   // unbeantwortete Rückfragen gehen nicht verloren: als Aufgabe beim Volk
   const offen=s.fragen.filter(f=>f.offen);

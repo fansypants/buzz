@@ -277,7 +277,7 @@ exports.sprich = onCall({
   if (!req.auth) throw new HttpsError('unauthenticated', 'Nicht angemeldet.');
   if (!ERLAUBT.includes(req.auth.uid)) throw new HttpsError('permission-denied', 'Dieses Konto ist nicht freigeschaltet.');
   const d = req.data || {};
-  const text = kurz(d.text, 400).trim();
+  const text = kurz(d.text, 700).trim();
   if (!text) throw new HttpsError('invalid-argument', 'Kein Text.');
   const stimme = STIMMEN.includes(d.stimme) ? d.stimme : STIMMEN[0];
   const {access_token: token} = await applicationDefault().getAccessToken();
@@ -297,4 +297,68 @@ exports.sprich = onCall({
   }
   const j = await res.json();
   return {audio: j.audioContent || ''};
+});
+
+// Fragen am Stand („Frage: wer hat hier noch keine Behandlung?“): Claude liest die Daten des Stands
+// und antwortet kurz zum Vorlesen. Schreibt nichts, rechnet nichts selbst nach, was die App schon rechnet.
+const FRAGE_SYSTEM = `Du bist Buzz, die Stockkarten-App eines Imkers (Zander-Beuten, Oberbayern). Er steht am Bienenstand und stellt per Sprache eine Frage. Beantworte sie aus den mitgeschickten Daten dieses Stands.
+
+Regeln:
+- Die Antwort wird vorgelesen: kurz (ein Satz, höchstens drei), gesprochenes Deutsch, keine Aufzählungszeichen, kein Markdown, keine Emojis.
+- Völker mit ihrem Namen aus den Daten nennen (z. B. SO 2). Bei vielen gleichartigen zusammenfassen („alle außer SO 3“, „sieben von neun“).
+- Nur sagen, was in den Daten steht. Ist etwas nicht erfasst, sag das („dazu ist nichts eingetragen“). Nichts erfinden, nicht raten.
+- Die Spracherkennung macht Fehler („Schwammkontrolle“ = Schwarmkontrolle, „Süd Ost drei“ = SO 3, „Arme“ = Ameisensäure). Gemeint ist das Naheliegende.
+- Varroa: Der „Varroa-Status laut App“ ist maßgeblich, die App rechnet Schwellen, Diagnosefenster und Sperrzeiten. Nicht selbst neu bewerten.
+- „Behandlung“ heißt Varroa-Behandlung (Einträge Behandlung oder Teilen & Behandeln). „Durchsicht“ = Inspektion. „Diese Saison“ = laufendes Jahr, wenn nicht anders gesagt.
+- Zeitangaben bezogen auf heute („vor fünf Tagen“, „am 3. Juni“).
+- Geht die Frage über diesen Stand hinaus, sag, dass du nur die Daten dieses Stands hast.
+
+Felder der Einträge: koenigin = Königin gesehen, stifte = Stifte gesehen, weisel = Weiselzellen, weiselv = Weiselzellen verdeckelt, drohne = Drohnenbrut, futter = Futter ausreichend, honigraum/brutraum/drohnenrahmen: plus = gegeben/drauf, minus = entnommen/runter, bienen = Volksstärke, mittel = Behandlungsmittel, menge = Futtermenge in Litern, milben = gezählte Milben, dauer = Tage der Gemülldiagnose, proTag = Milben pro Tag, schwelle = Schwelle pro Tag, ueber = über der Schwelle, notiz = freie Notiz.`;
+
+exports.frage = onCall({
+  region: 'europe-west3',
+  secrets: [ANTHROPIC_API_KEY],
+  timeoutSeconds: 60,
+  memory: '256MiB',
+  maxInstances: 2
+}, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Nicht angemeldet.');
+  if (!ERLAUBT.includes(req.auth.uid)) throw new HttpsError('permission-denied', 'Dieses Konto ist nicht freigeschaltet.');
+  const d = req.data || {};
+  const frage = kurz(d.frage, 500).trim();
+  if (!frage) throw new HttpsError('invalid-argument', 'Keine Frage.');
+  const modell = MODELLE.includes(d.modell) ? d.modell : STANDARD_MODELL;
+  const daten = 'Heute: ' + kurz(d.heute, 10) + '\nStand: ' + kurz(d.stand, 100) + '\n\n' + kurz(d.daten, 200000);
+  const key = (ANTHROPIC_API_KEY.value() || '').trim();
+  if (!key) throw new HttpsError('failed-precondition', 'Secret ANTHROPIC_API_KEY fehlt.');
+  const t0 = Date.now();
+  let res;
+  try {
+    res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {'authorization': 'Bearer ' + key, 'anthropic-version': '2026-10-21', 'content-type': 'application/json'},
+      body: JSON.stringify({
+        model: modell,
+        max_tokens: 600,
+        system: [
+          {type: 'text', text: FRAGE_SYSTEM},
+          // Daten des Stands: bei mehreren Fragen kurz hintereinander zwischenspeichern
+          {type: 'text', text: daten, cache_control: {type: 'ephemeral'}}
+        ],
+        messages: [{role: 'user', content: frage}]
+      })
+    });
+  } catch (e) {
+    logger.error('Claude-API nicht erreichbar', e);
+    throw new HttpsError('unavailable', 'Claude-API nicht erreichbar.');
+  }
+  if (!res.ok) {
+    const fehler = await res.text();
+    logger.error('Claude-API Fehler (frage)', res.status, fehler.slice(0, 500));
+    throw new HttpsError('internal', 'Claude-API meldet ' + res.status + ': ' + fehler.slice(0, 200));
+  }
+  const j = await res.json();
+  const antwort = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join(' ').replace(/\s+/g, ' ').trim();
+  logger.info('frage', {modell: j.model, usage: j.usage, stop: j.stop_reason, ms: Date.now() - t0});
+  return {antwort, usage: j.usage || {}, modell: j.model || modell, ms: Date.now() - t0};
 });
