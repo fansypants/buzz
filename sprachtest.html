@@ -753,7 +753,10 @@ function auswerten(karte, eintrag, d, stand, ms){
     zeile(karte, 'pa', z);
     eintrag.zeilen.push(z);
   });
-  if (!(e.aktionen || []).length && !klaer.length){ zeile(karte, 'pa', '(nichts erkannt)'); eintrag.zeilen.push('(nichts erkannt)'); }
+  if (!(e.aktionen || []).length && !klaer.length){
+    const z = e.aktuellesVolk && e.aktuellesVolk !== aktuellesVolk ? '→ weiter mit ' + e.aktuellesVolk : '(nichts erkannt)';
+    zeile(karte, 'pa', z); eintrag.zeilen.push(z);
+  }
   klaer.forEach(k => { zeile(karte, 'pk', '⚠ ' + k); eintrag.klaer.push(k); });
   aktuellesVolk = typeof e.aktuellesVolk === 'string' ? e.aktuellesVolk : aktuellesVolk;
   $('pAnker').textContent = 'Aktuelles Volk: ' + (aktuellesVolk || '–');
@@ -773,18 +776,21 @@ function auswerten(karte, eintrag, d, stand, ms){
 
 // Macht aus einer Aktion eine lesbare Zeile und wendet die festen Regeln an (die rechnet nicht Claude).
 function beschreibe(a, namen, hier, klaer){
-  const wer = a.ganzerStand ? 'Ganzer Stand (' + hier.length + ' Völker)' : (a.volk || '');
+  // Ein ausdrücklich genannter anderer Stand gilt für das Volk (nicht für das Ziel).
+  const fremd = a.typ !== 'ernte' && a.stand && a.stand !== $('pStand').value ? a.stand : '';
+  const wer = a.ganzerStand ? 'Ganzer Stand (' + hier.length + ' Völker)' : (a.volk || '') + (fremd && a.volk ? ' (' + fremd + ')' : '');
   const t = [];
   // Volksnamen sind nur je Stand eindeutig: Das Volk muss am gewählten Stand stehen.
   const hierNamen = new Set(hier.map(v => v.name)), stand = $('pStand').value;
-  const gibts = n => {
+  const gibts = (n, st) => {
     if (!n) return;
+    const amStand = st ? voelker.some(v => v.ort === st && v.name === n) : hierNamen.has(n);
     if (!namen.has(n)) klaer.push('„' + n + '“ gibt es nicht im Bestand');
-    else if (!hierNamen.has(n)) klaer.push('„' + n + '“ steht nicht am Stand ' + stand);
+    else if (!amStand) klaer.push('„' + n + '“ steht nicht am Stand ' + (st || stand));
   };
   if (!['neues_volk', 'ernte', 'korrektur'].includes(a.typ) && !a.ganzerStand){
     if (!a.volk) klaer.push((TYPNAME[a.typ] || a.typ) + ' ohne Volk');
-    else gibts(a.volk);
+    else gibts(a.volk, fremd);
   }
   switch (a.typ){
     case 'inspektion': {
