@@ -739,7 +739,7 @@ async function verarbeite(text, karte){
 }
 
 function auswerten(karte, eintrag, d, stand, ms){
-  const e = d.ergebnis || {aktionen: [], klaerung: ['Keine verwertbare Antwort vom Parser'], aktuellesVolk};
+  const e = d.ergebnis || {aktionen: [], klaerung: [d.hinweis || 'Keine verwertbare Antwort vom Parser'], aktuellesVolk};
   const namen = new Set(voelker.map(v => v.name));
   const hier = voelker.filter(v => v.ort === stand);
   const klaer = [...(e.klaerung || [])];

@@ -29,6 +29,8 @@ const plusMinus = {type: 'string', enum: ['plus', 'minus']};
 const TOOL = {
   name: 'eintraege',
   description: 'Die Einträge, die aus dem Diktatabschnitt hervorgehen.',
+  // strict: Die Eingaben folgen garantiert dem Schema (wichtig, wo kein Werkzeugzwang möglich ist).
+  strict: true,
   input_schema: {
     type: 'object',
     properties: {
@@ -63,15 +65,23 @@ const TOOL = {
             bezug: {type: 'string', description: 'korrektur: id der betroffenen Aktion aus dem Kontext'},
             notiz: {type: 'string'}
           },
-          required: ['typ']
+          required: ['typ'],
+          additionalProperties: false
         }
       },
       klaerung: {type: 'array', items: {type: 'string'}, description: 'Was unklar ist und nachgefragt werden muss. Kurz.'},
       aktuellesVolk: {type: 'string', description: 'Volk, bei dem das Diktat am Ende steht. Leer, wenn keins.'}
     },
-    required: ['aktionen', 'klaerung', 'aktuellesVolk']
+    required: ['aktionen', 'klaerung', 'aktuellesVolk'],
+    additionalProperties: false
   }
 };
+
+// Haiku 5.5 erlaubt den Werkzeugzwang. Sonnet 5.5 lehnt ihn ab (400) und denkt vorher nach:
+// dort „auto“ plus die Anweisung im Prompt und mehr Platz für die Antwort.
+const ZWANG = ['claude-haiku-5-5'];
+// Haiku läuft bewährt ohne strict; strict nur dort, wo kein Werkzeugzwang möglich ist.
+const {strict: _strict, ...TOOL_OHNE_STRICT} = TOOL;
 
 const SYSTEM = `Du zerlegst diktierte Notizen eines Imkers vom Bienenstand in Einträge für seine App „Buzz“. Antworte immer mit genau einem Aufruf des Werkzeugs „eintraege“.
 
@@ -189,14 +199,14 @@ exports.diktat = onCall({
 
   const body = {
     model: modell,
-    max_tokens: 1500,
+    max_tokens: ZWANG.includes(modell) ? 1500 : 8000,
     system: [
       {type: 'text', text: SYSTEM},
       // Bestand ändert sich während einer Sitzung nicht: zwischenspeichern.
       {type: 'text', text: bestandsText(stand, voelker, standorte), cache_control: {type: 'ephemeral'}}
     ],
-    tools: [TOOL],
-    tool_choice: {type: 'tool', name: 'eintraege'},
+    tools: [ZWANG.includes(modell) ? TOOL_OHNE_STRICT : TOOL],
+    tool_choice: ZWANG.includes(modell) ? {type: 'tool', name: 'eintraege'} : {type: 'auto'},
     messages: [{role: 'user', content: kontext}]
   };
 
@@ -225,7 +235,13 @@ exports.diktat = onCall({
     throw new HttpsError('internal', 'Claude-API meldet ' + res.status + ': ' + fehler.slice(0, 200));
   }
   const j = await res.json();
-  const tu = (j.content || []).find(c => c.type === 'tool_use');
-  logger.info('diktat', {modell: j.model, usage: j.usage, ms: Date.now() - t0});
-  return {ergebnis: tu ? tu.input : null, usage: j.usage || {}, modell: j.model || modell, ms: Date.now() - t0};
+  const tu = (j.content || []).find(c => c.type === 'tool_use' && c.name === 'eintraege');
+  logger.info('diktat', {modell: j.model, usage: j.usage, stop: j.stop_reason, ms: Date.now() - t0});
+  const antwort = {ergebnis: tu ? tu.input : null, usage: j.usage || {}, modell: j.model || modell, ms: Date.now() - t0};
+  if (!tu){
+    // Ohne Werkzeugaufruf: Grund und Text mitschicken, damit man sieht, was los war.
+    const text = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join(' ');
+    antwort.hinweis = 'Kein Werkzeugaufruf (stop_reason ' + j.stop_reason + ')' + (text ? ': ' + text.slice(0, 300) : '');
+  }
+  return antwort;
 });
