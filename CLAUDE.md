@@ -33,9 +33,9 @@ Live: https://fansypants.github.io/buzz/ – GitHub Pages aus `main` (Root). Was
 
 Alles nutzerbezogen unter `users/{uid}/…`, Zugriff über `uc(name)` (Collection) und `ud(name, id)` (Dokument):
 
-- `standorte` – referenziert über den **Namen**: `volk.ort` ist der Standortname. Umbenennen muss alle Völker mitziehen.
+- `standorte` – referenziert über den **Namen**: `volk.ort` ist der Standortname. Umbenennen muss alle Völker mitziehen. `ernten: [{datum, eimer}]` hält die Honigernte pro Stand (aus dem Diktat, angezeigt in der Standansicht).
 - `voelker` – `archiviert: true` heißt abgegangen. `voelkerAlle` enthält alle, `voelker` nur die aktiven.
-- `aufgaben` – `text`, `volkId` (leer = ohne Volk), `datum`, `done`, `dringend`.
+- `aufgaben` – `text`, `volkId` (leer = ohne Volk), `datum`, `done`, `dringend`, optional `autoTyp` (`diagnose-ziehen`, `varroa-behandeln`, `tub-flugling`, `tub-brutling`, `diktat-klaerung`).
 - `eintraege` – Zeitleiste pro Volk (`volkId`), Feld `typ`: `inspektion`, `varroa` (Behandlung), `diagnose` (Gemülldiagnose), `tub`, `fuetterung`, `ernte`, `koenigin`, `abgang`, `erstellt`, `aufgabe`.
 
 Datumsfelder sind ISO-Strings `YYYY-MM-DD`. Gerechnet wird mit `addDaysIso` / `diffDaysIso` (mit `T12:00`, gegen Zeitzonen-Verschiebungen).
@@ -49,6 +49,14 @@ Feldnamen nie umbenennen oder umdeuten, ohne die bestehenden Dokumente mitzudenk
 - Android-Zurück: `popstate`-Handler am Ende des Scripts. Dort werden `showStandortDetail` und `showVolkDetail` zusätzlich mit `history.pushState` umwickelt. Wer sie ändert, muss beide Stellen kennen.
 - Das Script ist ein Modul. Alles, was aus `onclick="…"` aufgerufen wird, muss deshalb an `window` hängen (`window.saveVolk = …`).
 - „App herunterladen“ (`downloadApp`) speichert das aktuelle DOM samt gerenderter Daten, nicht den Quelltext.
+
+## Sprachdiktat (`dk…` im Script)
+
+- Start über den Knopf „Diktat“ in der Standansicht (`diktatStart`). Vollbild mit Sperre (Entsperren durch Gedrückthalten), Wake Lock, Web Speech API mit Neustart nach Pausen. Die Zurück-Taste tut während der Sitzung nichts, nur „Beenden“ (`diktatEnde`).
+- Jeder erkannte Satz geht der Reihe nach an die Funktion `diktat`; das Firebase-Functions-SDK wird erst beim Diktat per `import()` geladen, damit der Offline-Start nicht davon abhängt.
+- `dkAktion` schreibt genau wie die Formulare: Durchsicht (pro Sitzung und Volk **ein** Eintrag, spätere Angaben ergänzen ihn), Windel rein/Ergebnis (Ergebnis über `diagNaturAbschluss`, dieselbe Auswertung wie das Formular), Behandlung (hakt `varroa-behandeln`/`tub-*` ab), Fütterung, Königin, Aufgabe, tot (Standardursache `varroa`), vereinigt, umbenannt, neues Volk (Jungvolk, Ableger von heute), Ernte, Korrektur (macht den gemeinten Eintrag rückgängig und führt ihn mit dem richtigen Volk neu aus).
+- Rückfragen werden sofort vorgelesen (Mikro pausiert solange) und als offene Fragen an Claude mitgeschickt; beantwortet Claude sie, schließen sie sich. Offene Rückfragen werden beim Beenden zu Aufgaben (`autoTyp: 'diktat-klaerung'`).
+- Jeder Eintrag der Sitzung hat „rückgängig“ (außer Windelergebnis).
 
 ## Fachlogik – nur nach Rücksprache ändern
 
