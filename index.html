@@ -295,9 +295,10 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 .dk-stand { font-size:14px; color:var(--text2); }
 .dk-status { display:flex; align-items:center; gap:8px; font-weight:600; font-size:15px; white-space:nowrap; }
 .dk-dot { width:14px; height:14px; border-radius:50%; background:var(--text2); flex:none; }
-.dk-dot.an { background:#3E8A4F; } .dk-dot.aus { background:var(--red); } .dk-dot.spricht { background:var(--green); }
+.dk-dot.an { background:#3E8A4F; } .dk-dot.wartet { background:#D9A21B; } .dk-dot.aus { background:var(--red); } .dk-dot.spricht { background:var(--green); }
 .dk-anker { font-size:30px; font-weight:700; margin:12px 0 2px; font-variant-numeric:tabular-nums; }
 .dk-live { min-height:22px; color:var(--text2); font-style:italic; font-size:15px; }
+.dk-live.wartet { opacity:.45; text-decoration:line-through; }
 .dk-fragen { margin-top:8px; }
 .dk-frage { display:flex; gap:8px; align-items:flex-start; justify-content:space-between; background:var(--green-light); border-radius:var(--radius-sm); padding:8px 10px; margin-bottom:6px; font-size:15px; }
 .dk-liste { flex:1; overflow-y:auto; margin-top:8px; }
@@ -312,7 +313,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 .dk-optionen { display:flex; flex-direction:column; gap:6px; min-width:0; }
 .dk-stimme { font:inherit; font-size:14px; color:var(--text); background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius-sm); padding:6px 8px; max-width:100%; }
 .dk-ende { font:inherit; font-weight:600; padding:12px 20px; border-radius:var(--radius-sm); border:1px solid var(--red); color:var(--red); background:var(--bg2); }
-.dk-sperre { position:absolute; inset:0; display:flex; align-items:flex-end; justify-content:center; padding-bottom:calc(env(safe-area-inset-bottom) + 78px); }
+.dk-sperre { position:absolute; inset:0; display:flex; align-items:flex-end; justify-content:center; padding-bottom:calc(env(safe-area-inset-bottom) + 132px); }
 .dk-sperre[hidden] { display:none; }
 .dk-entsperren { font:inherit; font-size:14px; padding:12px 18px; border-radius:999px; border:1px solid var(--border); background:var(--bg2); color:var(--text); box-shadow:0 2px 8px rgba(0,0,0,.12); user-select:none; -webkit-user-select:none; touch-action:none; }
 .dk-entsperren.drueckt { background:var(--green-light); }
@@ -704,6 +705,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
   <div class="dk-liste" id="dk-liste"></div>
   <div class="dk-fuss">
     <div class="dk-optionen">
+      <label class="dk-opt"><input type="checkbox" id="dk-startwort" onchange="dkStartwortSpeichern()"> Startwort „Eintrag“</label>
       <label class="dk-opt"><input type="checkbox" id="dk-vorlesen" onchange="dkVorlesenSpeichern()"> Rückfragen vorlesen</label>
       <select class="dk-stimme" id="dk-stimme" onchange="dkStimmeWahl()">
         <option value="Charon">Stimme: Charon (m)</option>
@@ -2658,8 +2660,10 @@ function dkVolk(s,name,stand){if(!name)return null;const st=stand||s.stand;retur
 /* Anzeige */
 function dkStatus(){
   const s=dk;if(!s)return;
-  const z=s.endet?['','wird abgeschlossen …']:s.spricht?['spricht','spricht …']:s.hoert?['an','hört zu']:['aus',navigator.onLine?'Mikro aus':'kein Netz'];
+  const sw=dkStartwort(),hoer=!sw?['an','hört zu']:s.modus==='auf'?['an','nimmt auf']:s.modus==='antwort'?['an','wartet auf Antwort']:['wartet','wartet auf „Eintrag“'];
+  const z=s.endet?['','wird abgeschlossen …']:s.spricht?['spricht','spricht …']:s.hoert?hoer:['aus',navigator.onLine?'Mikro aus':'kein Netz'];
   dkEl('dk-dot').className='dk-dot '+z[0];dkEl('dk-status').textContent=z[1];
+  dkEl('dk-live').classList.toggle('wartet',sw&&s.modus==='warten');
 }
 function dkSatz(text){const d=document.createElement('div');d.className='dk-satz';const h=document.createElement('div');h.className='dk-hoer';h.textContent='„'+text+'“';d.append(h);dkEl('dk-liste').prepend(d);return d;}
 function dkZeile(satz,art,text,it){
@@ -2713,7 +2717,7 @@ function dkRecStart(){
     let zw='';
     for(let i=e.resultIndex;i<e.results.length;i++){
       const t=((e.results[i][0]&&e.results[i][0].transcript)||'').trim();if(!t)continue;
-      if(e.results[i].isFinal){if(fertig.has(i))continue;fertig.add(i);dkSenden(t);}else zw+=t+' ';
+      if(e.results[i].isFinal){if(fertig.has(i))continue;fertig.add(i);dkEingang(t);}else zw+=t+' ';
     }
     dkEl('dk-live').textContent=zw.trim();
   };
@@ -2728,8 +2732,10 @@ function dkRecStart(){
 }
 // Vorlesen der Reihe nach: natürliche Cloud-Stimme (Funktion „sprich“), bei Problemen die Handy-Stimme.
 // Die Stimme wird geholt, während das Mikro noch läuft; aus ist es nur, solange Buzz wirklich spricht.
-function dkSprich(text){
-  const s=dk;if(!s||!text||!dkEl('dk-vorlesen').checked)return;
+function dkSprich(text,frage){
+  const s=dk;if(!s||!text)return;
+  if(!dkEl('dk-vorlesen').checked){if(frage)dkAntwortFenster();return;}
+  if(frage)s.sprFrage=true;
   const t=dkSprechText(text),stimme=dkEl('dk-stimme').value;
   const ton=stimme==='handy'?Promise.resolve(''):dkFn().then(f=>f.sprich({text:t,stimme})).then(r=>(r.data&&r.data.audio)||'').catch(e=>{console.warn('Sprachausgabe',e);return '';});
   s.sprOffen=(s.sprOffen||0)+1;
@@ -2742,7 +2748,7 @@ function dkAbspielen(s,t,b64){
     try{s.rec&&s.rec.abort();}catch(_){} // Mikro aus, sonst diktiert sich Buzz selbst
     let fertig=false,ersatz=false;
     const weiter=()=>{if(fertig)return;fertig=true;s.audio=null;s.sprOffen--;
-      if(dk===s&&!s.sprOffen){s.spricht=false;dkStatus();dkRecStart();}ok();};
+      if(dk===s&&!s.sprOffen){s.spricht=false;if(s.sprFrage){s.sprFrage=false;dkAntwortFenster();}dkStatus();dkRecStart();}ok();};
     const handy=()=>{if(ersatz||fertig)return;ersatz=true;
       if(!('speechSynthesis' in window)){weiter();return;}
       const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';u.onend=weiter;u.onerror=weiter;
@@ -2759,6 +2765,40 @@ function dkAbspielen(s,t,b64){
 async function dkWach(){try{if(dk&&'wakeLock' in navigator)dk.wake=await navigator.wakeLock.request('screen');}catch(_){}}
 document.addEventListener('visibilitychange',()=>{if(dk&&document.visibilityState==='visible'){dkWach();dkRecStart();}});
 window.addEventListener('online',dkStatus);window.addEventListener('offline',dkStatus);
+
+/* Startwort: „Eintrag“ am Satzanfang öffnet, „Ende“ oder „Pause“ am Satzende schließt.
+   Was dazwischen gesagt wird, geht an Claude; alles andere (z. B. Gespräch am Stand) wird verworfen.
+   Nach einer Rückfrage zählt der nächste Satz auch ohne Startwort als Antwort (20 s lang). */
+const DK_START=/^\s*(?:neuer\s+)?ein\s?trag\b[\s,.:;!?-]*/i,DK_STOPP=/[\s,.;:!?-]*\b(?:ende|pause)[\s.!?]*$/i;
+const dkStartwort=()=>dkEl('dk-startwort').checked;
+function dkEingang(t){
+  const s=dk;if(!s)return;
+  if(!dkStartwort()){dkSenden(t);return;}
+  let rest=t,stopp=false;
+  const m=rest.match(DK_START);
+  if(m){rest=rest.slice(m[0].length);if(s.modus!=='auf')dkModus('auf');}
+  else if(s.modus==='warten')return; // ohne Startwort nicht für Buzz
+  const e=rest.match(DK_STOPP);
+  if(e){rest=rest.slice(0,e.index);stopp=true;}
+  if(rest.trim())dkSenden(rest);
+  if(stopp||s.modus==='antwort')dkModus('warten');
+}
+function dkModus(m){
+  const s=dk;if(!s)return;const vor=s.modus;s.modus=m;clearTimeout(s.antwortT);
+  if(m==='antwort')s.antwortT=setTimeout(()=>{if(dk===s&&s.modus==='antwort'){s.modus='warten';dkStatus();}},20000);
+  if(vor!==m&&(m==='auf'||vor==='auf'))dkPiep(m==='auf');
+  dkStatus();
+}
+function dkAntwortFenster(){const s=dk;if(s&&dkStartwort()&&s.modus==='warten')dkModus('antwort');}
+// kurzer Ton: aufwärts = nimmt auf, abwärts = wartet wieder
+function dkPiep(auf){
+  const s=dk;if(!s||!s.ac)return;
+  try{const ac=s.ac;if(ac.state==='suspended')ac.resume();const t0=ac.currentTime+.02;
+    (auf?[660,990]:[990,660]).forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),a=t0+i*.13;o.frequency.value=f;
+      g.gain.setValueAtTime(.0001,a);g.gain.exponentialRampToValueAtTime(.3,a+.01);g.gain.exponentialRampToValueAtTime(.0001,a+.12);
+      o.connect(g).connect(ac.destination);o.start(a);o.stop(a+.13);});
+  }catch(_){}
+}
 
 /* Satz für Satz an Claude, der Reihe nach (der Anker hängt vom vorigen Satz ab) */
 function dkSenden(text){
@@ -2777,7 +2817,7 @@ async function dkVerarbeite(s,text,satz){
     d=r.data||{};
   }catch(e){
     dkZeile(satz,'fehler',(navigator.onLine?'Nicht verarbeitet':'Kein Netz')+' – Satz bitte wiederholen');
-    if(dk===s)dkSprich('Das hat nicht geklappt. Bitte wiederholen.');
+    if(dk===s)dkSprich('Das hat nicht geklappt. Bitte wiederholen.',true);
     console.error('Diktat',e);return;
   }
   await dkAnwenden(s,satz,d);
@@ -2803,7 +2843,7 @@ async function dkAnwenden(s,satz,d){
   if(!n&&!neu.length)dkZeile(satz,'leer',s.aktuellesVolk&&s.aktuellesVolk!==vorher?'weiter mit '+s.aktuellesVolk:'–');
   dkFragenRender();
   const sag=[...ansagen,...neu.map(f=>f.text)];
-  if(sag.length&&dk===s)dkSprich(sag.join('. '));
+  if(sag.length&&dk===s)dkSprich(sag.join('. '),neu.length>0);
 }
 
 /* Durchsicht: pro Sitzung und Volk ein Eintrag, spätere Angaben ergänzen ihn */
@@ -3003,16 +3043,20 @@ window.diktatStart=()=>{
   if(!(window.SpeechRecognition||window.webkitSpeechRecognition)){alert('Das Diktat braucht Chrome (Spracherkennung).');return;}
   if(!navigator.onLine){alert('Das Diktat braucht Netz.');return;}
   dk={stand:activeStandort,aktuellesVolk:'',letzte:[],nr:0,fragen:[],fNr:0,insp:{},kette:Promise.resolve(),
-      laeuft:true,aktiv:false,hoert:false,hatGehoert:false,spricht:false,gesperrt:false,endet:false,rec:null,wake:null,sperrT:null};
+      laeuft:true,aktiv:false,hoert:false,hatGehoert:false,spricht:false,gesperrt:false,endet:false,rec:null,wake:null,sperrT:null,modus:'warten',ac:null};
+  try{dk.ac=new (window.AudioContext||window.webkitAudioContext)();}catch(_){}
   dkEl('dk-stand').textContent=activeStandort;dkEl('dk-anker').textContent='–';dkEl('dk-live').textContent='';dkEl('dk-liste').innerHTML='';dkFragenRender();
   let vl='1';try{vl=localStorage.getItem('buzz_dk_vorlesen')||'1';}catch(_){}
   dkEl('dk-vorlesen').checked=vl!=='0';
+  let sw='1';try{sw=localStorage.getItem('buzz_dk_startwort')||'1';}catch(_){}
+  dkEl('dk-startwort').checked=sw!=='0';
   let st='Charon';try{st=localStorage.getItem('buzz_dk_stimme')||'Charon';}catch(_){}
   dkEl('dk-stimme').value=[...dkEl('dk-stimme').options].some(o=>o.value===st)?st:'Charon';
   dkEl('diktat').classList.add('open');
   dkStatus();dkSperren();dkWach();dkRecStart();
   dkFn().then(f=>{const st=dkEl('dk-stimme').value;if(st!=='handy'&&dkEl('dk-vorlesen').checked&&navigator.onLine)f.sprich({text:'Hallo',stimme:st}).catch(()=>{});}).catch(()=>{});
 };
+window.dkStartwortSpeichern=()=>{try{localStorage.setItem('buzz_dk_startwort',dkStartwort()?'1':'0');}catch(_){}if(dk){dk.modus='warten';clearTimeout(dk.antwortT);dkStatus();}};
 window.dkVorlesenSpeichern=()=>{try{localStorage.setItem('buzz_dk_vorlesen',dkEl('dk-vorlesen').checked?'1':'0');}catch(_){}};
 window.dkStimmeWahl=()=>{try{localStorage.setItem('buzz_dk_stimme',dkEl('dk-stimme').value);}catch(_){}dkSprich('So klinge ich. SO 2: gebrochen oder stehen gelassen?');};
 window.diktatEnde=async()=>{
@@ -3021,6 +3065,7 @@ window.diktatEnde=async()=>{
   try{s.rec&&s.rec.abort();}catch(_){}
   try{speechSynthesis.cancel();}catch(_){}
   try{s.audio&&s.audio.pause();}catch(_){}
+  clearTimeout(s.antwortT);try{s.ac&&s.ac.close();}catch(_){}
   await s.kette.catch(()=>{});
   // unbeantwortete Rückfragen gehen nicht verloren: als Aufgabe beim Volk
   const offen=s.fragen.filter(f=>f.offen);
