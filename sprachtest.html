@@ -63,6 +63,7 @@
   #pKosten{margin-top:8px}
   .pcall{border-bottom:1px solid var(--line);padding:8px 0}
   .pin{color:var(--mute);font-style:italic}
+  .pnochmal{min-height:0;padding:3px 10px;font-size:13px;border-radius:8px;margin:4px 0 2px;color:var(--mute)}
   .pa{padding:2px 0}
   .pk{color:var(--bad);padding:2px 0}
   .pmeta{color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
@@ -698,7 +699,12 @@ function karteAnlegen(text){
   const m = document.createElement('div');
   m.className = 'pmeta';
   m.textContent = 'wird zerlegt …';
-  k.append(i, m);
+  // Denselben Text nochmal schicken, z. B. mit dem anderen Modell zum Vergleich.
+  const n = document.createElement('button');
+  n.className = 'pnochmal';
+  n.textContent = '↻ nochmal (mit gewähltem Modell)';
+  n.onclick = () => senden(text);
+  k.append(i, m, n);
   $('pOut').prepend(k);
   return k;
 }
