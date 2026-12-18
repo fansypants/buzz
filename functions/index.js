@@ -58,7 +58,7 @@ const TOOL = {
             farbe: {type: 'string', enum: ['Weiß', 'Gelb', 'Rot', 'Grün', 'Blau'], description: 'koenigin: Farbe der neuen bzw. gezeichneten Königin. inspektion: Farbe der gesehenen Königin.'},
             neueKoenigin: {type: 'boolean'},
             grund: {type: 'string', enum: ['verhungert', 'drohnenbruetig']},
-            stand: {type: 'string'},
+            stand: {type: 'string', description: 'ernte: Stand der Ernte. Sonst nur, wenn das Volk ausdrücklich an einem anderen Stand steht (Name aus der Standliste).'},
             eimer: {type: 'number'},
             bezug: {type: 'string', description: 'korrektur: id der betroffenen Aktion aus dem Kontext'},
             notiz: {type: 'string'}
@@ -82,13 +82,15 @@ Der Text kommt aus einer Spracherkennung: ohne Satzzeichen, oft verhört. Jeder 
 - Die Reihenfolge zählt: „Nordost“ = NO, „Ost-Nord“ = ON, „West-Süd“ = WS, „Südwest“ = SW. NO und ON sind verschiedene Völker.
 - Suffix „b“ = Brutling: „Südost eins b“ = „SO 1b“.
 - Manche Völker haben Fantasienamen. Wähle Namen nur aus der Liste, in exakter Schreibweise.
-- Gleiche Namen gibt es an mehreren Ständen. Gemeint ist immer ein Volk am aktuellen Stand. Steht der genannte Name dort nicht: Volk leer lassen, Klärung „<Name> steht nicht an diesem Stand“. Ausnahme: Ein anderer Stand wird ausdrücklich genannt.
+- Gleiche Namen gibt es an mehreren Ständen. Gemeint ist immer ein Volk am aktuellen Stand. Steht der genannte Name dort nicht: Volk leer lassen, Klärung „<Name> steht nicht an diesem Stand“.
+- Ausnahme: Ein anderer Stand wird ausdrücklich genannt („vom Stand Wald das Volk …“). Dann das Volk an diesem Stand suchen, den Stand (Name aus der Standliste) in „stand“ eintragen, keine Klärung.
 - Die Erkennung verhört sich („Sex“ = sechs, „zwo“ = zwei, „Stadt“ = Stand). Eindeutige Verhörer still korrigieren, ohne Klärung. Volksnamen großzügig zuordnen, aber nur, wenn genau ein Volk passt.
 - Passen zwei Völker (z. B. „Nordost Nord drei“, und am Stand stehen NO 3 und ON 3) oder keins: Volk leer lassen, Klärung anlegen. Nie raten.
 
 ## Anker
 - Ein genannter Volksname gilt, bis der nächste fällt. Ein Abschnitt ohne Namen gehört zum aktuellen Volk aus dem Kontext.
 - Gib in „aktuellesVolk“ das Volk zurück, bei dem das Diktat am Ende steht.
+- Nennt ein Abschnitt nur einen Volksnamen („dann Südost zwei“, „weiter mit Südost drei“), setzt er nur den Anker: aktionen leer, keine Klärung.
 - Ist kein Volk bekannt und keins genannt: Klärung.
 
 ## Grundregeln
@@ -128,6 +130,10 @@ korrektur – „nee, nicht X, sondern Y“: bezug = id der betroffenen Aktion a
 → aktionen: [{typ: inspektion, volk: SO 3, zellen: keine}, {typ: inspektion, volk: SO 4, zellen: bestiftet, gebrochen: ja}], aktuellesVolk: SO 4
 Kontext SO 4: „königin gesehen stifte ja honigraum drauf“
 → [{typ: inspektion, volk: SO 4, koenigin: ja, stifte: ja, honigraum: plus}], aktuellesVolk: SO 4
+„dann ist südost vier“
+→ aktionen: [], klaerung: [], aktuellesVolk: SO 4
+„vom stand wald südwest sechs mit südost eins vereinigt“ (SW 6 steht am Stand Wald)
+→ [{typ: vereinigt, volk: SW 6, stand: Wald, ziel: SO 1}], aktuellesVolk: SO 1
 „südost drei blaue königin gesehen“
 → [{typ: inspektion, volk: SO 3, koenigin: ja, farbe: Blau}], aktuellesVolk: SO 3
 „südost sieben königin gezeichnet gelb“ (SO 7 steht nicht am Stand)
