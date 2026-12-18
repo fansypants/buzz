@@ -283,6 +283,37 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 #user-avatar { width:28px; height:28px; border-radius:50%; object-fit:cover; cursor:pointer; border:2px solid var(--green); }
 #user-name-short { font-size:12px; color:var(--text2); max-width:80px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #logout-btn { font-size:12px; color:var(--text2); background:none; border:none; cursor:pointer; font-family:inherit; padding:2px 6px; }
+/* ---------- Sprachdiktat ---------- */
+.dk-start { display:inline-flex; align-items:center; gap:5px; }
+.dk-start svg { width:15px; height:15px; }
+.detail-ernte { font-size:13px; color:var(--text2); margin:-4px 2px 10px; }
+.detail-ernte:empty { display:none; }
+.diktat { position:fixed; inset:0; z-index:2000; background:var(--bg); display:none; flex-direction:column; padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 14px); }
+.diktat.open { display:flex; }
+.dk-kopf { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding-bottom:10px; border-bottom:1px solid var(--border); }
+.dk-titel { font-size:20px; font-weight:650; }
+.dk-stand { font-size:14px; color:var(--text2); }
+.dk-status { display:flex; align-items:center; gap:8px; font-weight:600; font-size:15px; white-space:nowrap; }
+.dk-dot { width:14px; height:14px; border-radius:50%; background:var(--text2); flex:none; }
+.dk-dot.an { background:#3E8A4F; } .dk-dot.aus { background:var(--red); } .dk-dot.spricht { background:var(--green); }
+.dk-anker { font-size:30px; font-weight:700; margin:12px 0 2px; font-variant-numeric:tabular-nums; }
+.dk-live { min-height:22px; color:var(--text2); font-style:italic; font-size:15px; }
+.dk-fragen { margin-top:8px; }
+.dk-frage { display:flex; gap:8px; align-items:flex-start; justify-content:space-between; background:var(--green-light); border-radius:var(--radius-sm); padding:8px 10px; margin-bottom:6px; font-size:15px; }
+.dk-liste { flex:1; overflow-y:auto; margin-top:8px; }
+.dk-satz { border-bottom:1px solid var(--border); padding:8px 0; }
+.dk-hoer { color:var(--text2); font-style:italic; font-size:14px; }
+.dk-z { font-size:15px; padding:2px 0; display:flex; gap:8px; justify-content:space-between; align-items:flex-start; }
+.dk-z.frage { color:var(--orange); } .dk-z.fehler { color:var(--red); } .dk-z.leer { color:var(--text2); font-size:13px; }
+.dk-z.weg { text-decoration:line-through; color:var(--text2); }
+.dk-z button, .dk-frage button { flex:none; }
+.dk-fuss { display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:10px; border-top:1px solid var(--border); }
+.dk-opt { display:flex; align-items:center; gap:6px; font-size:14px; color:var(--text2); }
+.dk-ende { font:inherit; font-weight:600; padding:12px 20px; border-radius:var(--radius-sm); border:1px solid var(--red); color:var(--red); background:var(--bg2); }
+.dk-sperre { position:absolute; inset:0; display:flex; align-items:flex-end; justify-content:center; padding-bottom:calc(env(safe-area-inset-bottom) + 78px); }
+.dk-sperre[hidden] { display:none; }
+.dk-entsperren { font:inherit; font-size:14px; padding:12px 18px; border-radius:999px; border:1px solid var(--border); background:var(--bg2); color:var(--text); box-shadow:0 2px 8px rgba(0,0,0,.12); user-select:none; -webkit-user-select:none; touch-action:none; }
+.dk-entsperren.drueckt { background:var(--green-light); }
 </style>
 </head>
 <body>
@@ -341,7 +372,8 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
     <div id="view-detail" style="display:none;">
       <div class="breadcrumb"><button class="bc-link" onclick="cancelSelect();showStandortList()">Standorte</button><span class="bc-sep">›</span><span class="bc-current" id="bc-standort"></span></div>
       <div class="selection-banner" id="sel-banner"><div><div style="font-size:14px;font-weight:600;" id="sel-count">0 ausgewählt</div><div style="font-size:11px;opacity:0.85;">Weitere antippen</div></div><div style="display:flex;gap:6px;"><button class="banner-cancel" id="sel-all-btn" onclick="toggleSelAll()">Alle</button><button class="banner-cancel" onclick="cancelSelect()">Abbrechen</button></div></div>
-      <div class="section-header"><span class="section-title" id="detail-title"></span><button class="btn-primary" onclick="openAddVolkHere()">+ Volk</button></div>
+      <div class="section-header"><span class="section-title" id="detail-title"></span><div style="display:flex;gap:6px;"><button class="btn-sm dk-start" onclick="diktatStart()" title="Sprachdiktat für diesen Stand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><line x1="12" y1="17.5" x2="12" y2="21"/></svg>Diktat</button><button class="btn-primary" onclick="openAddVolkHere()">+ Volk</button></div></div>
+      <div class="detail-ernte" id="detail-ernte"></div>
       <div class="card" style="margin-bottom:160px;"><div id="voelker-list"></div></div>
     </div>
     <div id="view-volk" style="display:none;">
@@ -603,6 +635,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
       <label class="form-label">Was ist passiert?</label>
       <select class="form-input" id="todes-grund">
         <option value="">Kein Grund angegeben</option>
+        <option value="varroa">Varroa</option>
         <option value="drohnenbruetig">Drohnenbrütig</option>
         <option value="vereinigt">Vereinigt (zählt nicht als Verlust)</option>
         <option value="verhungert">Verhungert</option>
@@ -657,6 +690,22 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
   </div>
 </div>
 
+<!-- Sprachdiktat (Vollbild während einer Sitzung) -->
+<div class="diktat" id="diktat">
+  <div class="dk-kopf">
+    <div><div class="dk-titel">Diktat</div><div class="dk-stand" id="dk-stand"></div></div>
+    <div class="dk-status"><span class="dk-dot" id="dk-dot"></span><span id="dk-status">startet …</span></div>
+  </div>
+  <div class="dk-anker" id="dk-anker">–</div>
+  <div class="dk-live" id="dk-live"></div>
+  <div class="dk-fragen" id="dk-fragen"></div>
+  <div class="dk-liste" id="dk-liste"></div>
+  <div class="dk-fuss">
+    <label class="dk-opt"><input type="checkbox" id="dk-vorlesen" onchange="dkVorlesenSpeichern()"> Rückfragen vorlesen</label>
+    <button class="dk-ende" onclick="diktatEnde()">Beenden</button>
+  </div>
+  <div class="dk-sperre" id="dk-sperre" hidden><button class="dk-entsperren" id="dk-entsperren">Gedrückt halten zum Entsperren</button></div>
+</div>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js";
 import{getFirestore,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,setDoc as fsSet,deleteDoc as fsDel,updateDoc as fsUpd,serverTimestamp}from"https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
@@ -1085,6 +1134,7 @@ window.delStandortByName=async(ort)=>{
 function renderVL(){
   const el=document.getElementById('voelker-list'),vv=alpha(voelker.filter(v=>v.ort===activeStandort),'name'),off=aufgaben.filter(a=>!a.done);
   document.getElementById('detail-title').textContent=activeStandort+' ('+vv.length+')';
+  {const j=String(new Date().getFullYear()),er=((standorteObj[activeStandort]||{}).ernten||[]).filter(x=>String(x.datum||'').startsWith(j));document.getElementById('detail-ernte').textContent=er.length?'Ernte '+j+': '+er.reduce((a,x)=>a+(+x.eimer||0),0)+' Eimer':'';}
   if(!vv.length){el.innerHTML='<div class="empty-state">Noch keine Völker.</div>';return;}
   el.innerHTML=vv.map(v=>{
     const auf=off.filter(a=>a.volkId===v.id).length,dring=off.filter(a=>a.dringend&&a.volkId===v.id).length;
@@ -1164,7 +1214,7 @@ function renderAuswertung(){
 
   /* ---------- 2) Todesursachen ---------- */
   {
-    const gruende={drohnenbruetig:'Drohnenbrütig',vereinigt:'Vereinigt',verhungert:'Verhungert',unbekannt:'Unbekannt','':'Kein Grund'};
+    const gruende={varroa:'Varroa',drohnenbruetig:'Drohnenbrütig',vereinigt:'Vereinigt',verhungert:'Verhungert',unbekannt:'Unbekannt','':'Kein Grund'};
     const counts={};
     va.filter(istVerlust).forEach(v=>{const g=v.archivGrund||'';counts[g]=(counts[g]||0)+1;});
     const items=Object.keys(counts).map(g=>({label:gruende[g]||g,value:counts[g],color:'var(--stat-gray)'})).sort((a,b)=>b.value-a.value);
@@ -1877,6 +1927,27 @@ window.updDiagCalc=()=>{
     box.innerHTML=s;box.style.display='block';
   }
 };
+// Auswertung einer natürlichen Gemülldiagnose – gemeinsam für das Windel-Formular und das Sprachdiktat
+async function diagNaturAbschluss(ctx,raus,m,notiz){
+  const b=bewerteNatur(ctx.volkId,ctx.datum,raus,m);
+  const w=b.gesperrt?wkAuto(ctx.volkId,raus,m,ctx.id):null;
+  if(w){
+    await updateDoc(ud('eintraege',ctx.id),{status:'fertig',datumRaus:raus,milben:m,tage:b.tage,...w,notiz:notiz});
+    await Promise.all(aufgaben.filter(x=>x.autoTyp==='diagnose-ziehen'&&x.refId===ctx.id&&!x.done).map(a=>updateDoc(ud('aufgaben',a.id),{done:true}).catch(()=>{})));
+    return {b,w};
+  }
+  await updateDoc(ud('eintraege',ctx.id),{status:'fertig',datumRaus:raus,milben:m,art:'natur',tage:b.tage,proTag:b.proTag,schwelle:b.schwelle,faktor:b.faktor,gesamt:b.gesamt,typVolk:b.typ,gesperrt:b.gesperrt,ueber:b.ueber,notiz:notiz});
+  await Promise.all(aufgaben.filter(x=>x.autoTyp==='diagnose-ziehen'&&x.refId===ctx.id&&!x.done).map(a=>updateDoc(ud('aufgaben',a.id),{done:true}).catch(()=>{})));
+  if(b.ueber&&!b.gesperrt){
+    const schonOffen=aufgaben.some(x=>x.volkId===ctx.volkId&&x.autoTyp==='varroa-behandeln'&&!x.done);
+    if(!schonOffen){
+      const f=vFenster(raus),typ=voelker.find(x=>x.id===ctx.volkId)?getVolkTyp(voelker.find(x=>x.id===ctx.volkId)):b.typ;
+      const empf=f?vAktion(f,typ):'';
+      await addDoc(uc('aufgaben'),{text:'💊 Behandeln: '+fmtProTag(b.proTag)+' Milben/Tag über Schwelle '+b.schwelle+(empf?' — '+empf:''),volkId:ctx.volkId,datum:raus,done:false,dringend:true,autoTyp:'varroa-behandeln',ts:serverTimestamp(),erstelltAm:new Date().toISOString()});
+    }
+  }
+  return {b,w:null};
+}
 window.saveDiagnose=async()=>{
   setSS('syncing');
   if(_diagMode==='direct'&&_diagCtx){
@@ -1900,23 +1971,8 @@ window.saveDiagnose=async()=>{
     const m=parseInt(document.getElementById('diag-milben').value);
     if(isNaN(m)||m<0){setSS('ok');return;}
     closeModal('modal-diagnose');
-    const b=bewerteNatur(_diagCtx.volkId,_diagCtx.datum,raus,m);
-    const w=b.gesperrt?wkAuto(_diagCtx.volkId,raus,m,_diagCtx.id):null;
-    if(w){
-      await updateDoc(ud('eintraege',_diagCtx.id),{status:'fertig',datumRaus:raus,milben:m,tage:b.tage,...w,notiz:document.getElementById('diag-notiz').value||''});
-      await Promise.all(aufgaben.filter(x=>x.autoTyp==='diagnose-ziehen'&&x.refId===_diagCtx.id&&!x.done).map(a=>updateDoc(ud('aufgaben',a.id),{done:true}).catch(()=>{})));
-      setSS('ok');return;
-    }
-    await updateDoc(ud('eintraege',_diagCtx.id),{status:'fertig',datumRaus:raus,milben:m,art:'natur',tage:b.tage,proTag:b.proTag,schwelle:b.schwelle,faktor:b.faktor,gesamt:b.gesamt,typVolk:b.typ,gesperrt:b.gesperrt,ueber:b.ueber,notiz:document.getElementById('diag-notiz').value||''});
-    await Promise.all(aufgaben.filter(x=>x.autoTyp==='diagnose-ziehen'&&x.refId===_diagCtx.id&&!x.done).map(a=>updateDoc(ud('aufgaben',a.id),{done:true}).catch(()=>{})));
-    if(b.ueber&&!b.gesperrt){
-      const schonOffen=aufgaben.some(x=>x.volkId===_diagCtx.volkId&&x.autoTyp==='varroa-behandeln'&&!x.done);
-      if(!schonOffen){
-        const f=vFenster(raus),typ=voelker.find(x=>x.id===_diagCtx.volkId)?getVolkTyp(voelker.find(x=>x.id===_diagCtx.volkId)):b.typ;
-        const empf=f?vAktion(f,typ):'';
-        await addDoc(uc('aufgaben'),{text:'💊 Behandeln: '+fmtProTag(b.proTag)+' Milben/Tag über Schwelle '+b.schwelle+(empf?' — '+empf:''),volkId:_diagCtx.volkId,datum:raus,done:false,dringend:true,autoTyp:'varroa-behandeln',ts:serverTimestamp(),erstelltAm:new Date().toISOString()});
-      }
-    }
+    const r=await diagNaturAbschluss(_diagCtx,raus,m,document.getElementById('diag-notiz').value||'');
+    if(r.w){setSS('ok');return;}
   }else if(_diagMode==='count-kontrolle'&&_diagCtx){
     const raus=document.getElementById('diag-datum-raus').value||today();
     const m=parseInt(document.getElementById('diag-milben').value);
@@ -2567,7 +2623,383 @@ document.querySelectorAll('.modal-overlay').forEach(m=>m.addEventListener('click
 // startL() is called by onAuthStateChanged after login
 
 // Android Back Button Navigation
+/* ---------- Sprachdiktat ---------- */
+// Am Stand frei sprechen: Web Speech API → Firebase-Funktion „diktat“ (Claude zerlegt) → Einträge wie über die Formulare.
+// Feste Regeln rechnet die App, nicht Claude: Zellen brechen, Varroa als Standard-Abgang, Jahrgang aus der Farbe, Fälligkeiten.
+// Pro Sitzung und Volk gibt es eine Durchsicht; weitere Angaben ergänzen sie. Unklares wird sofort vorgelesen und nachgefragt,
+// unbeantwortete Rückfragen werden beim Beenden zu Aufgaben.
+const DK_MODELL='claude-haiku-5-5';
+const DK_RICHT={N:'Nord',O:'Ost',S:'Süd',W:'West'};
+let dk=null,_dkCall=null;
+const dkEl=id=>document.getElementById(id);
+async function dkCallable(){
+  // erst beim Diktat laden: die App startet weiter ohne Netz
+  if(!_dkCall){const m=await import('https://www.gstatic.com/firebasejs/11.0.0/firebase-functions.js');_dkCall=m.httpsCallable(m.getFunctions(app,'europe-west3'),'diktat',{timeout:60000});}
+  return _dkCall;
+}
+// „SO 2b“ vorlesen als „Südost 2 b“
+function dkSprechText(t){return String(t).replace(/\b([NOSW])([NOSW]) ?(\d+)(b?)\b/g,(m,a,b,n,x)=>DK_RICHT[a]+DK_RICHT[b].toLowerCase()+' '+n+(x?' b':'')).replace(/\s*[–—]\s*/g,', ');}
+// jüngster Jahrgang zur Farbe, der nicht in der Zukunft liegt
+function dkJahrgang(farbe){const f=FARBEN.find(x=>x.name===farbe);if(!f)return'';const y=new Date().getFullYear();for(let j=y;j>y-10;j--)if(f.jahre.includes(j%10))return String(j);return'';}
+function dkVolk(s,name,stand){if(!name)return null;const st=stand||s.stand;return voelker.find(v=>v.ort===st&&v.name===name)||null;}
+
+/* Anzeige */
+function dkStatus(){
+  const s=dk;if(!s)return;
+  const z=s.endet?['','wird abgeschlossen …']:s.spricht?['spricht','spricht …']:s.hoert?['an','hört zu']:['aus',navigator.onLine?'Mikro aus':'kein Netz'];
+  dkEl('dk-dot').className='dk-dot '+z[0];dkEl('dk-status').textContent=z[1];
+}
+function dkSatz(text){const d=document.createElement('div');d.className='dk-satz';const h=document.createElement('div');h.className='dk-hoer';h.textContent='„'+text+'“';d.append(h);dkEl('dk-liste').prepend(d);return d;}
+function dkZeile(satz,art,text,it){
+  const z=document.createElement('div');z.className='dk-z '+art;
+  const t=document.createElement('span');t.textContent=({ok:'✓ ',frage:'? ',fehler:'✗ '}[art]||'')+text;z.append(t);
+  if(it&&it.undo){
+    const b=document.createElement('button');b.className='btn-sm';b.textContent='rückgängig';
+    b.onclick=async()=>{const u=it.undo;if(!u)return;it.undo=null;b.disabled=true;try{await u();it.weg();}catch(e){it.undo=u;b.disabled=false;alert('Rückgängig ging nicht: '+(e.message||e));}dkAktivitaet();};
+    z.append(b);
+    it.weg=()=>{z.classList.add('weg');b.remove();};
+  }
+  satz.append(z);return z;
+}
+function dkFrageNeu(s,text){
+  const m=String(text).match(/^([^:]{1,24}):/),v=m?dkVolk(s,m[1].trim()):null;
+  const f={id:'f'+(++s.fNr),text:String(text),volkId:v?v.id:'',offen:true};s.fragen.push(f);return f;
+}
+function dkFragenRender(){
+  const el=dkEl('dk-fragen');el.innerHTML='';const s=dk;if(!s)return;
+  s.fragen.filter(f=>f.offen).forEach(f=>{
+    const d=document.createElement('div');d.className='dk-frage';
+    const t=document.createElement('span');t.textContent='? '+f.text;
+    const b=document.createElement('button');b.className='btn-sm';b.textContent='erledigt';
+    b.onclick=()=>{f.offen=false;dkFragenRender();dkAktivitaet();};
+    d.append(t,b);el.append(d);
+  });
+}
+
+/* Sperre gegen Bienen und Stockmeißel: Entsperren nur durch Gedrückthalten, nach 20 s wieder gesperrt */
+function dkSperren(){if(!dk)return;dk.gesperrt=true;dkEl('dk-sperre').hidden=false;}
+function dkEntsperren(){if(!dk)return;dk.gesperrt=false;dkEl('dk-sperre').hidden=true;dkAktivitaet();}
+function dkAktivitaet(){if(!dk)return;clearTimeout(dk.sperrT);dk.sperrT=setTimeout(dkSperren,20000);}
+(()=>{
+  const b=dkEl('dk-entsperren');if(!b)return;let t=null;
+  const ab=()=>{clearTimeout(t);t=null;b.classList.remove('drueckt');};
+  b.addEventListener('pointerdown',e=>{e.preventDefault();b.classList.add('drueckt');t=setTimeout(()=>{ab();dkEntsperren();},900);});
+  ['pointerup','pointerleave','pointercancel'].forEach(x=>b.addEventListener(x,ab));
+  b.addEventListener('contextmenu',e=>e.preventDefault());
+  dkEl('diktat').addEventListener('pointerdown',()=>{if(dk&&!dk.gesperrt)dkAktivitaet();});
+})();
+
+/* Spracherkennung: läuft durch, startet nach Pausen neu, schweigt während Buzz spricht */
+function dkRecStart(){
+  const s=dk;if(!s||!s.laeuft||s.spricht||s.aktiv)return;
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const r=new SR();r.lang='de-DE';r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
+  const fertig=new Set();
+  r.onaudiostart=()=>{s.hoert=true;s.hatGehoert=true;dkStatus();};
+  r.onaudioend=()=>{s.hoert=false;dkStatus();};
+  r.onresult=e=>{
+    let zw='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const t=((e.results[i][0]&&e.results[i][0].transcript)||'').trim();if(!t)continue;
+      if(e.results[i].isFinal){if(fertig.has(i))continue;fertig.add(i);dkSenden(t);}else zw+=t+' ';
+    }
+    dkEl('dk-live').textContent=zw.trim();
+  };
+  r.onerror=e=>{if((e.error==='not-allowed'||e.error==='service-not-allowed')&&!s.hatGehoert){alert('Das Mikrofon ist nicht freigegeben.');diktatEnde();}};
+  r.onend=()=>{
+    if(s.rec===r){s.aktiv=false;s.hoert=false;}
+    dkStatus();
+    if(dk===s&&s.laeuft&&!s.spricht&&!s.aktiv)setTimeout(dkRecStart,250);
+  };
+  s.rec=r;s.aktiv=true;
+  try{r.start();}catch(e){s.aktiv=false;setTimeout(dkRecStart,800);}
+}
+function dkSprich(text){
+  const s=dk;if(!s||!text||!dkEl('dk-vorlesen').checked||!('speechSynthesis' in window))return;
+  s.spricht=true;dkStatus();
+  try{s.rec&&s.rec.abort();}catch(_){} // Mikro aus, sonst diktiert sich Buzz selbst
+  let fertig=false;
+  const weiter=()=>{if(fertig)return;fertig=true;if(dk!==s)return;s.spricht=false;dkStatus();dkRecStart();};
+  const u=new SpeechSynthesisUtterance(dkSprechText(text));u.lang='de-DE';u.onend=weiter;u.onerror=weiter;
+  try{speechSynthesis.cancel();speechSynthesis.speak(u);}catch(_){weiter();}
+  setTimeout(()=>{if(!speechSynthesis.speaking)weiter();},20000);
+}
+async function dkWach(){try{if(dk&&'wakeLock' in navigator)dk.wake=await navigator.wakeLock.request('screen');}catch(_){}}
+document.addEventListener('visibilitychange',()=>{if(dk&&document.visibilityState==='visible'){dkWach();dkRecStart();}});
+window.addEventListener('online',dkStatus);window.addEventListener('offline',dkStatus);
+
+/* Satz für Satz an Claude, der Reihe nach (der Anker hängt vom vorigen Satz ab) */
+function dkSenden(text){
+  const s=dk;text=String(text||'').trim();if(!s||!text||s.endet)return;
+  const satz=dkSatz(text);
+  s.kette=s.kette.then(()=>dkVerarbeite(s,text,satz)).catch(e=>console.error('Diktat',e));
+}
+async function dkVerarbeite(s,text,satz){
+  let d;
+  try{
+    const call=await dkCallable();
+    const r=await call({text,stand:s.stand,modell:DK_MODELL,aktuellesVolk:s.aktuellesVolk,
+      voelker:voelker.map(v=>({name:v.name,ort:v.ort})),standorte:standorteListe,
+      letzteAktionen:s.letzte.slice(-6).map(a=>({id:a.id,typ:a.typ,volk:a.volk||''})),
+      offeneFragen:s.fragen.filter(f=>f.offen).slice(-8).map(f=>({id:f.id,text:f.text}))});
+    d=r.data||{};
+  }catch(e){
+    dkZeile(satz,'fehler',(navigator.onLine?'Nicht verarbeitet':'Kein Netz')+' – Satz bitte wiederholen');
+    if(dk===s)dkSprich('Das hat nicht geklappt. Bitte wiederholen.');
+    console.error('Diktat',e);return;
+  }
+  await dkAnwenden(s,satz,d);
+}
+async function dkAnwenden(s,satz,d){
+  const e=d.ergebnis;
+  if(!e){dkZeile(satz,'fehler',d.hinweis||'Keine Antwort vom Parser');return;}
+  (e.beantwortet||[]).forEach(id=>{const f=s.fragen.find(x=>x.id===id);if(f)f.offen=false;});
+  const fragen=[...(e.klaerung||[])],ansagen=[];
+  let n=0;
+  for(const a of (e.aktionen||[])){
+    try{
+      const r=await dkAktion(s,a,fragen,ansagen);if(!r)continue;
+      const ab=r.a||a,it={id:'a'+(++s.nr),typ:ab.typ,volk:ab.volk||'',a:ab,undo:r.undo};
+      s.letzte.push(it);dkZeile(satz,'ok',r.text,it);n++;
+    }catch(err){dkZeile(satz,'fehler',(a.typ||'?')+': '+(err.message||err));console.error('Diktat',a,err);}
+  }
+  const vorher=s.aktuellesVolk;
+  if(typeof e.aktuellesVolk==='string')s.aktuellesVolk=e.aktuellesVolk;
+  dkEl('dk-anker').textContent=s.aktuellesVolk||'–';
+  const neu=fragen.map(t=>dkFrageNeu(s,t));
+  neu.forEach(f=>dkZeile(satz,'frage',f.text));
+  if(!n&&!neu.length)dkZeile(satz,'leer',s.aktuellesVolk&&s.aktuellesVolk!==vorher?'weiter mit '+s.aktuellesVolk:'–');
+  dkFragenRender();
+  const sag=[...ansagen,...neu.map(f=>f.text)];
+  if(sag.length&&dk===s)dkSprich(sag.join('. '));
+}
+
+/* Durchsicht: pro Sitzung und Volk ein Eintrag, spätere Angaben ergänzen ihn */
+async function dkInsp(s,v,felder,notizen){
+  const k=s.insp[v.id];
+  if(k){
+    const alt={...k.data},neu={...k.data,...felder};
+    if(notizen.length)neu.notiz=[k.data.notiz,...notizen].filter(Boolean).join(' · ');
+    const diff={};Object.keys(neu).forEach(x=>{if(neu[x]!==alt[x])diff[x]=neu[x];});
+    if(Object.keys(diff).length)await updateDoc(ud('eintraege',k.id),diff);
+    k.data=neu;
+    return async()=>{const zur={};Object.keys(diff).forEach(x=>{zur[x]=alt[x]===undefined?null:alt[x];});if(Object.keys(zur).length)await updateDoc(ud('eintraege',k.id),zur);Object.assign(k.data,zur);};
+  }
+  const data={typ:'inspektion',datum:today(),koenigin:null,stifte:null,weisel:null,weiselv:null,drohne:null,futter:null,honigraum:null,brutraum:null,drohnenrahmen:null,ableger:false,bienen:'',notiz:notizen.join(' · '),...felder};
+  const ref=await addDoc(uc('eintraege'),{volkId:v.id,...data,ts:serverTimestamp()});
+  s.insp[v.id]={id:ref.id,data};
+  return async()=>{await deleteDoc(ud('eintraege',ref.id));if(s.insp[v.id]&&s.insp[v.id].id===ref.id)delete s.insp[v.id];};
+}
+// Durchsichtsfelder wie im Formular („Weiselzelle mit Ei?“ / „Verdeckelt?“) plus Regeln aus dem Konzept
+function dkInspFelder(a,v,fragen){
+  const f={},n=[],t=[];
+  const z=a.zellen,g=a.gebrochen;
+  if(z==='keine'){f.weisel='nein';t.push('keine Weiselzellen');}
+  else if(z==='unbestiftet'){f.weisel='nein';const x=g==='ja'?'unbestiftete Weiselzellen gebrochen':'unbestiftete Weiselzellen stehen gelassen';n.push(x);t.push(x);}
+  else if(z==='bestiftet'){f.weisel='ja';f.weiselv='nein';const x=g==='nein'?'bestiftete Weiselzellen stehen gelassen':'bestiftete Weiselzellen gebrochen';n.push(x);t.push(x);}
+  else if(z==='verdeckelt'){f.weisel='ja';f.weiselv='ja';
+    if(g==='ja'||g==='nein'){const x='verdeckelte Weiselzellen '+(g==='ja'?'gebrochen':'stehen gelassen');n.push(x);t.push(x);}
+    else{t.push('verdeckelte Weiselzellen');fragen.push(v.name+': verdeckelte Zellen – gebrochen oder stehen gelassen?');}}
+  else if(z==='offen'){
+    if(g==='ja'||g==='nein'){const x='Weiselzellen '+(g==='ja'?'gebrochen':'stehen gelassen');n.push(x);t.push(x);}
+    else{t.push('Weiselzellen');fragen.push(v.name+': Weiselzellen bestiftet oder unbestiftet?');}}
+  else if(g==='ja'||g==='nein'){const x='Weiselzellen '+(g==='ja'?'gebrochen':'stehen gelassen');n.push(x);t.push(x);}
+  if(a.koenigin){f.koenigin=a.koenigin;t.push('Königin '+(a.koenigin==='ja'?'gesehen':'nicht gesehen')+(a.farbe?' ('+a.farbe+')':''));}
+  if(a.farbe&&a.koenigin!=='nein'){
+    if(!v.koeniginFarbe)n.push('Königin '+a.farbe+' gesehen');
+    else if(v.koeniginFarbe!==a.farbe){n.push('Königin '+a.farbe+' gesehen');fragen.push(v.name+': Königin '+a.farbe+' gesehen, eingetragen ist '+v.koeniginFarbe+' – umgeweiselt?');}
+  }
+  if(a.stifte){f.stifte=a.stifte;t.push('Stifte '+a.stifte);}
+  if(a.drohne){f.drohne=a.drohne;t.push('Drohnenbrut '+(a.drohne==='bestiftelt'?'bestiftet':a.drohne));}
+  if(a.futter){f.futter=a.futter;t.push('Futter '+({minus:'wenig','null':'mittel',plus:'viel'}[a.futter]||a.futter));}
+  if(a.honigraum){f.honigraum=a.honigraum;t.push('Honigraum '+(a.honigraum==='plus'?'drauf':'runter'));}
+  if(a.brutraum){f.brutraum=a.brutraum;t.push('Brutraum '+(a.brutraum==='plus'?'drauf':'runter'));}
+  if(a.drohnenrahmen){f.drohnenrahmen=a.drohnenrahmen;t.push('Drohnenrahmen '+(a.drohnenrahmen==='plus'?'rein':'raus'));}
+  if(a.bienen){f.bienen=String(a.bienen);t.push('Bienen '+a.bienen);}
+  if(a.notiz){n.push(a.notiz);t.push('„'+a.notiz+'“');}
+  return {f,n,t:t.join(', ')};
+}
+const dkArchivZurueck={archiviert:false,archivGrund:'',archivDatum:'',todesDatum:''};
+
+/* Eine Aktion von Claude ausführen. Gibt {text, undo} zurück oder null (dann steht eine Rückfrage in fragen). */
+async function dkAktion(s,a,fragen,ansagen){
+  const typ=a.typ,d=today();
+  const fremd=typ!=='ernte'&&a.stand&&a.stand!==s.stand?a.stand:'';
+  const proVolk=['inspektion','ableger','notiz','windel_rein','milben','behandlung','fuetterung','koenigin','tot','vereinigt','umbenannt'];
+  const standweit=['inspektion','ableger','notiz','windel_rein','behandlung','fuetterung'];
+  let v=null,ziele=[];
+  if(proVolk.includes(typ)){
+    if(a.ganzerStand&&standweit.includes(typ))ziele=voelker.filter(x=>x.ort===s.stand);
+    else{
+      v=dkVolk(s,a.volk,fremd);
+      if(!v){fragen.push(a.volk?a.volk+' steht nicht '+(fremd?'am Stand '+fremd:'an diesem Stand')+' – welches Volk?':'Zu welchem Volk gehört das'+(a.notiz?' („'+a.notiz+'“)':'')+'?');return null;}
+      ziele=[v];
+    }
+    if(!ziele.length){fragen.push('An diesem Stand sind keine Völker eingetragen.');return null;}
+  }
+  const wer=a.ganzerStand&&standweit.includes(typ)?'Ganzer Stand ('+ziele.length+')':(v?v.name+(fremd?' ('+fremd+')':''):'');
+  switch(typ){
+    case 'inspektion':case 'ableger':case 'notiz':{
+      const undos=[];let txt='';
+      for(const z of ziele){
+        const {f,n,t}=dkInspFelder(a,z,fragen);if(typ==='ableger')f.ableger=true;
+        if(!Object.keys(f).length&&!n.length)continue;
+        undos.push(await dkInsp(s,z,f,n));txt=t;
+      }
+      if(!undos.length)return null;
+      return {text:wer+' · '+(typ==='ableger'?'Ableger gemacht'+(txt?', '+txt:''):(txt||'Notiz')),undo:async()=>{for(const u of undos.reverse())await u();}};
+    }
+    case 'windel_rein':{
+      const dauer=vDauer(d),ids=[],aufIds=[],schon=[];
+      for(const z of ziele){
+        if(offeneDiagnose(z.id)){schon.push(z.name);continue;}
+        const ref=await addDoc(uc('eintraege'),{volkId:z.id,typ:'diagnose',status:'offen',datum:d,dauer,datumRaus:'',milben:'',art:'natur',notiz:'',ts:serverTimestamp()});ids.push(ref.id);
+        const aref=await addDoc(uc('aufgaben'),{text:'👓 Windel auszählen ('+dauer+'-Tage-Diagnose)',volkId:z.id,datum:addDaysIso(d,dauer),done:false,dringend:false,autoTyp:'diagnose-ziehen',refId:ref.id,ts:serverTimestamp(),erstelltAm:new Date().toISOString()});aufIds.push(aref.id);
+      }
+      if(!ids.length){fragen.push((schon.join(', ')||wer)+': Windel steckt schon.');return null;}
+      return {text:wer+' · Windel rein, auszählen am '+fmtD(addDaysIso(d,dauer))+(schon.length?' (schon drin: '+schon.join(', ')+')':''),
+        undo:async()=>{for(const id of aufIds)await deleteDoc(ud('aufgaben',id));for(const id of ids)await deleteDoc(ud('eintraege',id));}};
+    }
+    case 'milben':{
+      const od=offeneDiagnose(v.id); // dieselbe Windel, die auch das Formular nimmt
+      const ang=a.milben!=null?a.milben+' Milben':a.milbenProTag!=null?String(a.milbenProTag).replace('.',',')+' Milben pro Tag':'';
+      if(!od){fragen.push(v.name+': '+(ang?ang+', aber ':'')+'keine Windel eingetragen – bitte von Hand nachtragen.');return null;}
+      let m=a.milben,nz='';
+      if((m==null||isNaN(m))&&a.milbenProTag!=null){m=Math.round(a.milbenProTag*Math.max(1,diffDaysIso(od.datum,d)));nz='angesagt: '+String(a.milbenProTag).replace('.',',')+' Milben/Tag';}
+      if(m==null||isNaN(m)||m<0){fragen.push(v.name+': Wie viele Milben?');return null;}
+      m=Math.round(m);
+      const r=await diagNaturAbschluss({id:od.id,volkId:v.id,datum:od.datum,dauer:od.dauer},d,m,[nz,a.notiz].filter(Boolean).join(' · '));
+      const b=r.b;
+      if(!r.w&&b.ueber&&!b.gesperrt)ansagen.push(v.name+' liegt über der Schwelle');
+      return {text:v.name+' · Windel: '+m+' Milben in '+b.tage+' Tagen = '+fmtProTag(b.proTag)+'/Tag'+(r.w?' (Wirkungskontrolle)':b.ueber&&!b.gesperrt?' – über Schwelle, Aufgabe angelegt':''),undo:null};
+    }
+    case 'behandlung':{
+      if(!a.mittel){fragen.push(wer+': Welches Mittel?'+(a.notiz?' („'+a.notiz+'“)':''));return null;}
+      const ids=[],zu=[];
+      for(const z of ziele){
+        const ref=await addDoc(uc('eintraege'),{volkId:z.id,typ:'varroa',datum:d,mittel:a.mittel,dosis:'',wdh:'',notiz:a.notiz||'',ts:serverTimestamp()});ids.push(ref.id);
+        for(const x of aufgaben.filter(x=>x.volkId===z.id&&!x.done&&['varroa-behandeln','tub-flugling','tub-brutling'].includes(x.autoTyp))){await updateDoc(ud('aufgaben',x.id),{done:true}).catch(()=>{});zu.push(x.id);}
+      }
+      return {text:wer+' · Behandlung: '+a.mittel+(a.notiz?', „'+a.notiz+'“':'')+(zu.length?' (Aufgabe abgehakt)':''),
+        undo:async()=>{for(const id of ids)await deleteDoc(ud('eintraege',id));for(const id of zu)await updateDoc(ud('aufgaben',id),{done:false}).catch(()=>{});}};
+    }
+    case 'fuetterung':{
+      if(a.menge==null||isNaN(a.menge)){fragen.push(wer+': Wie viel Liter?');return null;}
+      const menge=fmtLiter(String(a.menge)),ids=[];
+      for(const z of ziele){const ref=await addDoc(uc('eintraege'),{volkId:z.id,typ:'fuetterung',datum:d,art:a.art||'',menge,notiz:a.notiz||'',ts:serverTimestamp()});ids.push(ref.id);}
+      return {text:wer+' · Fütterung: '+menge+(a.ganzerStand?' je Volk':'')+(a.art?', '+a.art:''),undo:async()=>{for(const id of ids)await deleteDoc(ud('eintraege',id));}};
+    }
+    case 'koenigin':{
+      if(!a.farbe){fragen.push(v.name+': Welche Farbe hat die Königin?');return null;}
+      const altF=v.koeniginFarbe||'',altJ=v.koeniginJahr||'',neuF=a.farbe,neuJ=dkJahrgang(a.farbe);
+      await updateDoc(ud('voelker',v.id),{koeniginFarbe:neuF,koeniginJahr:neuJ});
+      let ref=null;
+      if(neuF!==altF||neuJ!==String(altJ)){
+        const bis=neuF+(neuJ?' ’'+neuJ.slice(-2):''),von=altF?altF+(altJ?' ’'+String(altJ).slice(-2):''):'';
+        ref=await addDoc(uc('eintraege'),{volkId:v.id,typ:'koenigin',datum:d,farbeAlt:altF,jahrAlt:altJ,farbeNeu:neuF,jahrNeu:neuJ,notiz:von?('Umgeweiselt: '+von+' → '+bis):((a.neueKoenigin?'Neue Königin: ':'Königin gezeichnet: ')+bis),ts:serverTimestamp()});
+      }
+      return {text:v.name+' · '+(a.neueKoenigin?'neue Königin ':'Königin gezeichnet ')+neuF+(neuJ?' (Jahrgang '+neuJ+')':''),
+        undo:async()=>{await updateDoc(ud('voelker',v.id),{koeniginFarbe:altF,koeniginJahr:altJ});if(ref)await deleteDoc(ud('eintraege',ref.id));}};
+    }
+    case 'tot':{
+      const grund=a.grund||'varroa';
+      const ref=await addDoc(uc('eintraege'),{volkId:v.id,typ:'abgang',datum:d,grund,ts:serverTimestamp()});
+      await updateDoc(ud('voelker',v.id),{archiviert:true,archivGrund:grund,archivDatum:d,todesDatum:d});
+      ansagen.push(v.name+' als tot eingetragen');
+      return {text:v.name+' · tot, Ursache '+({varroa:'Varroa',verhungert:'verhungert',drohnenbruetig:'drohnenbrütig'}[grund]||grund),
+        undo:async()=>{await deleteDoc(ud('eintraege',ref.id));await updateDoc(ud('voelker',v.id),dkArchivZurueck);}};
+    }
+    case 'vereinigt':{
+      const ziel=dkVolk(s,a.ziel);
+      if(!ziel||ziel.id===v.id){fragen.push(v.name+': Mit welchem Volk vereinigt?');return null;}
+      const ref=await addDoc(uc('eintraege'),{volkId:v.id,typ:'abgang',datum:d,grund:'vereinigt',notiz:'vereinigt mit '+ziel.name+(fremd?' ('+s.stand+')':''),ts:serverTimestamp()});
+      await updateDoc(ud('voelker',v.id),{archiviert:true,archivGrund:'vereinigt',archivDatum:d,todesDatum:d});
+      const u2=await dkInsp(s,ziel,{},['vereinigt mit '+v.name+(fremd?' vom Stand '+fremd:'')]);
+      ansagen.push(v.name+' mit '+ziel.name+' vereinigt');
+      return {text:wer+' → zu '+ziel.name+' vereinigt (zählt nicht als Verlust)',
+        undo:async()=>{await u2();await deleteDoc(ud('eintraege',ref.id));await updateDoc(ud('voelker',v.id),dkArchivZurueck);}};
+    }
+    case 'umbenannt':{
+      const neu=String(a.ziel||'').trim(),alt=v.name;
+      if(!neu){fragen.push(alt+': Wie soll es heißen?');return null;}
+      if(voelker.some(x=>x.ort===v.ort&&x.name===neu&&x.id!==v.id)){fragen.push(neu+' gibt es an diesem Stand schon – '+alt+' nicht umbenannt.');return null;}
+      await updateDoc(ud('voelker',v.id),{name:neu});
+      const u2=await dkInsp(s,v,{},['umbenannt: '+alt+' → '+neu]);
+      ansagen.push(alt+' heißt jetzt '+neu);
+      return {text:alt+' · umbenannt in '+neu,undo:async()=>{await updateDoc(ud('voelker',v.id),{name:alt});await u2();}};
+    }
+    case 'neues_volk':{
+      const name=String(a.ziel||'').trim();
+      if(!name){fragen.push('Wie heißt das neue Volk?');return null;}
+      if(voelker.some(x=>x.ort===s.stand&&x.name===name)){fragen.push(name+' gibt es an diesem Stand schon.');return null;}
+      // neue Völker entstehen bei ihm aus Ablegern: Jungvolk, Ableger von heute
+      const ref=await addDoc(uc('voelker'),{name,ort:s.stand,beute:'Zander',status:'Gut',erstellt:d,istAbleger:true,ablegerDatum:d,volkTyp:'JV',ts:serverTimestamp()});
+      ansagen.push('Neues Volk '+name+' angelegt');
+      return {text:'Neues Volk '+name+' (Ableger, Jungvolk)',undo:async()=>{await deleteDoc(ud('voelker',ref.id));},a:{...a,volk:name}};
+    }
+    case 'ernte':{
+      const st=a.stand&&standorteListe.includes(a.stand)?a.stand:'';
+      if(!st){fragen.push('Ernte: Welcher Stand?');return null;}
+      if(a.eimer==null||isNaN(a.eimer)){fragen.push('Ernte '+st+': Wie viele Eimer?');return null;}
+      const alt=((standorteObj[st]||{}).ernten)||[];
+      await updateDoc(ud('standorte',st),{ernten:[...alt,{datum:d,eimer:a.eimer}]});
+      return {text:'Ernte '+st+': '+a.eimer+' Eimer',undo:async()=>{await updateDoc(ud('standorte',st),{ernten:alt});}};
+    }
+    case 'aufgabe':{
+      const text=String(a.notiz||'').trim(),z=a.volk?dkVolk(s,a.volk,fremd):null;
+      if(!text){fragen.push((z?z.name+': ':'')+'Was ist die Aufgabe?');return null;}
+      const datum=a.tage>0?addDaysIso(d,Math.round(a.tage)):(a.tage===0?d:'');
+      const ref=await addDoc(uc('aufgaben'),{text,volkId:z?z.id:'',datum,done:false,dringend:false,ts:serverTimestamp(),erstelltAm:new Date().toISOString()});
+      return {text:(z?z.name+' · ':'')+'Aufgabe: '+text+(datum?' (fällig '+fmtD(datum)+')':''),undo:async()=>{await deleteDoc(ud('aufgaben',ref.id));}};
+    }
+    case 'korrektur':{
+      // den gemeinten Eintrag zurücknehmen und mit dem richtigen Volk neu ausführen
+      const alt=s.letzte.find(x=>x.id===a.bezug);
+      if(!alt||!alt.undo){fragen.push('Korrektur: Den Eintrag kann ich nicht ändern – bitte im Volk korrigieren.');return null;}
+      if(!dkVolk(s,a.ziel)){fragen.push('Korrektur: '+(a.ziel||'?')+' steht nicht an diesem Stand.');return null;}
+      const u=alt.undo;alt.undo=null;await u();if(alt.weg)alt.weg();
+      const neu=await dkAktion(s,{...alt.a,volk:a.ziel,ganzerStand:false},fragen,ansagen);
+      return neu?{text:'korrigiert: '+neu.text,undo:neu.undo,a:{...alt.a,volk:a.ziel}}:null;
+    }
+  }
+  fragen.push('Nicht verstanden: '+typ);return null;
+}
+
+/* Sitzung starten und beenden */
+window.diktatStart=()=>{
+  if(dk||!activeStandort)return;
+  if(!(window.SpeechRecognition||window.webkitSpeechRecognition)){alert('Das Diktat braucht Chrome (Spracherkennung).');return;}
+  if(!navigator.onLine){alert('Das Diktat braucht Netz.');return;}
+  dk={stand:activeStandort,aktuellesVolk:'',letzte:[],nr:0,fragen:[],fNr:0,insp:{},kette:Promise.resolve(),
+      laeuft:true,aktiv:false,hoert:false,hatGehoert:false,spricht:false,gesperrt:false,endet:false,rec:null,wake:null,sperrT:null};
+  dkEl('dk-stand').textContent=activeStandort;dkEl('dk-anker').textContent='–';dkEl('dk-live').textContent='';dkEl('dk-liste').innerHTML='';dkFragenRender();
+  let vl='1';try{vl=localStorage.getItem('buzz_dk_vorlesen')||'1';}catch(_){}
+  dkEl('dk-vorlesen').checked=vl!=='0';
+  dkEl('diktat').classList.add('open');
+  dkStatus();dkSperren();dkWach();dkRecStart();
+  dkCallable().catch(()=>{});
+};
+window.dkVorlesenSpeichern=()=>{try{localStorage.setItem('buzz_dk_vorlesen',dkEl('dk-vorlesen').checked?'1':'0');}catch(_){}};
+window.diktatEnde=async()=>{
+  const s=dk;if(!s||s.endet)return;
+  s.endet=true;s.laeuft=false;dkStatus();
+  try{s.rec&&s.rec.abort();}catch(_){}
+  try{speechSynthesis.cancel();}catch(_){}
+  await s.kette.catch(()=>{});
+  // unbeantwortete Rückfragen gehen nicht verloren: als Aufgabe beim Volk
+  const offen=s.fragen.filter(f=>f.offen);
+  for(const f of offen){
+    try{await addDoc(uc('aufgaben'),{text:'❓ '+f.text,volkId:f.volkId||'',datum:today(),done:false,dringend:false,autoTyp:'diktat-klaerung',ts:serverTimestamp(),erstelltAm:new Date().toISOString()});}catch(e){console.error('Diktat',e);}
+  }
+  try{s.wake&&s.wake.release();}catch(_){}
+  clearTimeout(s.sperrT);
+  dkEl('diktat').classList.remove('open');dk=null;
+  if(offen.length)setTimeout(()=>alert(offen.length+(offen.length>1?' offene Rückfragen sind jetzt Aufgaben.':' offene Rückfrage ist jetzt eine Aufgabe.')),50);
+};
+
 window.addEventListener('popstate', (e) => {
+  // Während einer Diktat-Sitzung beendet nur „Beenden“ das Diktat
+  if(dk){history.pushState(null,'',location.href);return;}
   // First check if any modal is open - close it
   const openModalEl=document.querySelector('.modal-overlay.open');
   if(openModalEl){openModalEl.classList.remove('open');history.pushState(null,'',location.href);return;}

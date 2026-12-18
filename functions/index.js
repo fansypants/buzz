@@ -69,7 +69,8 @@ const TOOL = {
           additionalProperties: false
         }
       },
-      klaerung: {type: 'array', items: {type: 'string'}, description: 'Was unklar ist und nachgefragt werden muss. Kurz.'},
+      klaerung: {type: 'array', items: {type: 'string'}, description: 'Rückfragen zu Unklarem, als kurze Frage zum Vorlesen, Volk vorneweg.'},
+      beantwortet: {type: 'array', items: {type: 'string'}, description: 'ids der offenen Rückfragen, die dieser Abschnitt beantwortet'},
       aktuellesVolk: {type: 'string', description: 'Volk, bei dem das Diktat am Ende steht. Leer, wenn keins.'}
     },
     required: ['aktionen', 'klaerung', 'aktuellesVolk'],
@@ -102,10 +103,15 @@ Der Text kommt aus einer Spracherkennung: ohne Satzzeichen, oft verhört. Jeder 
 - Nennt ein Abschnitt nur einen Volksnamen („dann Südost zwei“, „weiter mit Südost drei“), setzt er nur den Anker: aktionen leer, keine Klärung.
 - Ist kein Volk bekannt und keins genannt: Klärung.
 
+## Fachbegriffe
+Die Erkennung verhört Imkerwörter. Richtig sind u. a.: Schwarmkontrolle (nicht „Schwammkontrolle“), Weiselzellen („weißen Zellen“, „Weisel zählen“), Stifte („Stiftel“), Kippkontrolle, Brutling, Flugling, Ableger, Windel, Ameisensäure („Arme“), Oxalsäure, Thymol, Drohnenrahmen, Honigraum, Brutraum, Wabengassen, Futterkranz, verdeckelt, bestiftet, drohnenbrütig, weisellos, umweiseln. In notiz und Aufgabentexten immer die richtige Schreibweise verwenden.
+
 ## Grundregeln
 - Nur eintragen, was gesagt wurde. Nicht Gesagtes weglassen, nie als „nein“ ergänzen.
 - Imkerlich Relevantes, das in kein Feld passt, kommt kurz als „notiz“ zum Volk.
 - Füllwörter, Selbstgespräche, Fluchen, Zählen vor sich hin: ignorieren.
+- Satzanfänge und Bruchstücke ohne verwertbaren Inhalt („ich habe bei dem“, „und“, „so“) sowie Ansagen, an welchem Stand er gerade ist: aktionen leer, keine Klärung.
+- Klärungen werden ihm vorgelesen: als kurze Frage formulieren, Volk vorneweg („SO 2: gebrochen oder stehen gelassen?“).
 - Pro Volk und Typ eine Aktion; alles dazu aus dem Abschnitt zusammenfassen.
 
 ## Typen
@@ -132,6 +138,9 @@ notiz – sonstige relevante Beobachtung.
 aufgabe – etwas, das er später erledigen will („Aufgabe: …“, „muss in drei Tagen nochmal nachschauen“): beim betroffenen Volk, notiz = was zu tun ist (kurz, ohne Datum), tage = in wie vielen Tagen („morgen“ = 1, „nächste Woche“ = 7, „in drei Tagen“ = 3).
 korrektur – „nee, nicht X, sondern Y“: bezug = id der betroffenen Aktion aus dem Kontext, ziel = richtiges Volk.
 
+## Offene Rückfragen
+Im Kontext können offene Rückfragen mit id stehen (z. B. „f3 = SO 2: verdeckelte Zellen – gebrochen oder stehen gelassen?“). Beantwortet der Abschnitt eine davon („gebrochen“, „stehen lassen“, „bestiftet“, „Ameisensäure Kurzzeit“, „Südost drei“), erzeuge die vollständige Aktion dazu (z. B. {typ: inspektion, volk: SO 2, zellen: verdeckelt, gebrochen: ja}) und trage die id in „beantwortet“ ein. „egal“, „weiß nicht“, „später“ beantworten sie ohne Aktion. Ohne Bezug zur Frage: normal verarbeiten, Frage offen lassen.
+
 ## Ganzer Stand
 „ganzer Stand“, „alle“: ganzerStand = true, volk leer. Mengen gelten je Volk („ganzer Stand, 5 Liter“ = 5 Liter je Volk).
 
@@ -152,6 +161,8 @@ Kontext SO 4: „da muss ich in drei tagen nochmal nach den zellen schauen“
 → aktionen: [], klaerung: [SO 7 steht nicht an diesem Stand], aktuellesVolk: leer
 „ganzer stand ameisensäure kurzzeit“
 → [{typ: behandlung, ganzerStand: true, mittel: Ameisensäure (Kurzzeitbehandlung)}]
+Offene Rückfrage f3 = SO 4: verdeckelte Zellen – gebrochen oder stehen gelassen?: „hab ich gebrochen“
+→ [{typ: inspektion, volk: SO 4, zellen: verdeckelt, gebrochen: ja}], beantwortet: [f3], aktuellesVolk: SO 4
 Kontext letzte Aktion a7 = inspektion SO 3: „nee nicht südost drei sondern vier“
 → [{typ: korrektur, bezug: a7, ziel: SO 4}], aktuellesVolk: SO 4
 „südost eins mit südost eins b vereinigt“
@@ -195,8 +206,11 @@ exports.diktat = onCall({
   const letzte = (Array.isArray(d.letzteAktionen) ? d.letzteAktionen : []).slice(-6)
     .map(a => kurz(a && a.id, 10) + ' = ' + kurz(a && a.typ, 20) + ' ' + kurz(a && a.volk, 40)).join('; ');
 
+  const fragen = (Array.isArray(d.offeneFragen) ? d.offeneFragen : []).slice(-8)
+    .map(f => kurz(f && f.id, 10) + ' = ' + kurz(f && f.text, 200)).join('; ');
   const kontext = 'Aktuelles Volk: ' + (kurz(d.aktuellesVolk, 40) || 'keins') + '\n' +
     'Letzte Aktionen: ' + (letzte || 'keine') + '\n' +
+    'Offene Rückfragen: ' + (fragen || 'keine') + '\n' +
     'Diktat: „' + text + '“';
 
   const body = {
