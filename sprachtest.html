@@ -114,6 +114,7 @@
       <div id="pBestand"></div>
       <div class="grid2">
         <label>Stand <select id="pStand"></select></label>
+        <div id="pVoelker" class="sub" style="margin:-4px 0 0"></div>
         <label>Modell <select id="pModell"><option value="claude-haiku-5-5">Haiku 5.5</option><option value="claude-sonnet-5-5">Sonnet 5.5</option></select></label>
       </div>
       <div class="row">
@@ -668,6 +669,7 @@ async function ladeBestand(){
     let gemerkt = null;
     try { gemerkt = localStorage.getItem('sprachtest_stand'); } catch (_){}
     if (gemerkt && standorte.includes(gemerkt)) sel.value = gemerkt;
+    zeigeVoelker();
     $('pBestand').textContent = voelker.length + ' aktive Völker an ' + standorte.length + ' Ständen geladen.';
     $('pBody').hidden = false;
     window.buzzParser.bereit = true;
@@ -678,7 +680,13 @@ async function ladeBestand(){
   }
 }
 
-$('pStand').onchange = () => { try { localStorage.setItem('sprachtest_stand', $('pStand').value); } catch (_){} };
+function zeigeVoelker(){
+  const hier = voelker.filter(v => v.ort === $('pStand').value).map(v => v.name)
+    .sort((a, b) => a.localeCompare(b, 'de', {numeric: true}));
+  $('pVoelker').textContent = hier.length ? 'Völker hier: ' + hier.join(', ') : 'An diesem Stand sind keine aktiven Völker.';
+}
+
+$('pStand').onchange = () => { try { localStorage.setItem('sprachtest_stand', $('pStand').value); } catch (_){} zeigeVoelker(); };
 
 // ---------- Senden ----------
 function karteAnlegen(text){
