@@ -288,6 +288,14 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 .dk-start svg { width:15px; height:15px; }
 .detail-ernte { font-size:13px; color:var(--text2); margin:-4px 2px 10px; }
 .detail-ernte:empty { display:none; }
+.detail-gps { font-size:13px; color:var(--text2); margin:-6px 2px 10px; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.detail-gps button { font:inherit; font-size:13px; color:var(--green-dark); background:none; border:none; padding:0; text-decoration:underline; cursor:pointer; }
+.gps-banner { background:var(--green-light); border:1px solid var(--border); border-radius:var(--radius); padding:12px 14px; margin-bottom:14px; }
+.gps-banner[hidden] { display:none; }
+.gps-banner .gb-kopf { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; font-size:15px; }
+.gps-banner .gb-zu { font:inherit; font-size:18px; line-height:1; background:none; border:none; color:var(--text2); padding:0 2px; cursor:pointer; }
+.gps-banner .gb-knoepfe { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+.gps-banner .btn-primary { flex:1; font-size:17px; padding:12px 16px; }
 .diktat { position:fixed; inset:0; z-index:2000; background:var(--bg); display:none; flex-direction:column; padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 14px); }
 .diktat.open { display:flex; }
 .dk-kopf { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding-bottom:10px; border-bottom:1px solid var(--border); }
@@ -370,6 +378,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
           <button class="btn-primary" onclick="openModal('modal-addstandort')">+ Standort</button>
         </div>
       </div>
+      <div class="gps-banner" id="gps-banner" hidden></div>
       <div id="standorte-list"></div>
       <div id="tub-fahrplan"></div>
     </div>
@@ -378,6 +387,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
       <div class="selection-banner" id="sel-banner"><div><div style="font-size:14px;font-weight:600;" id="sel-count">0 ausgewählt</div><div style="font-size:11px;opacity:0.85;">Weitere antippen</div></div><div style="display:flex;gap:6px;"><button class="banner-cancel" id="sel-all-btn" onclick="toggleSelAll()">Alle</button><button class="banner-cancel" onclick="cancelSelect()">Abbrechen</button></div></div>
       <div class="section-header"><span class="section-title" id="detail-title"></span><div style="display:flex;gap:6px;"><button class="btn-sm dk-start" onclick="diktatStart()" title="Sprachdiktat für diesen Stand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><line x1="12" y1="17.5" x2="12" y2="21"/></svg>Diktat</button><button class="btn-primary" onclick="openAddVolkHere()">+ Volk</button></div></div>
       <div class="detail-ernte" id="detail-ernte"></div>
+      <div class="detail-gps" id="detail-gps"></div>
       <div class="card" style="margin-bottom:160px;"><div id="voelker-list"></div></div>
     </div>
     <div id="view-volk" style="display:none;">
@@ -1145,10 +1155,15 @@ window.delStandortByName=async(ort)=>{
   await deleteDoc(ud('standorte',ort));
   setSS('ok');
 };
+function renderGpsZeile(){
+  const el=document.getElementById('detail-gps');if(!el||!activeStandort)return;
+  const g=(standorteObj[activeStandort]||{}).gps;
+  el.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>'+(g?'<span>GPS festgelegt'+(g.datum?' am '+fmtD(g.datum):'')+(g.gen?' (±'+g.gen+' m)':'')+'</span><button onclick="gpsFestlegen()">neu festlegen</button>':'<button onclick="gpsFestlegen()">Standort hier festlegen</button>');
+}
 function renderVL(){
   const el=document.getElementById('voelker-list'),vv=alpha(voelker.filter(v=>v.ort===activeStandort),'name'),off=aufgaben.filter(a=>!a.done);
   document.getElementById('detail-title').textContent=activeStandort+' ('+vv.length+')';
-  {const j=String(new Date().getFullYear()),er=((standorteObj[activeStandort]||{}).ernten||[]).filter(x=>String(x.datum||'').startsWith(j));document.getElementById('detail-ernte').textContent=er.length?'Ernte '+j+': '+er.reduce((a,x)=>a+(+x.eimer||0),0)+' Eimer':'';}
+  renderGpsZeile();{const j=String(new Date().getFullYear()),er=((standorteObj[activeStandort]||{}).ernten||[]).filter(x=>String(x.datum||'').startsWith(j));document.getElementById('detail-ernte').textContent=er.length?'Ernte '+j+': '+er.reduce((a,x)=>a+(+x.eimer||0),0)+' Eimer':'';}
   if(!vv.length){el.innerHTML='<div class="empty-state">Noch keine Völker.</div>';return;}
   el.innerHTML=vv.map(v=>{
     const auf=off.filter(a=>a.volkId===v.id).length,dring=off.filter(a=>a.dringend&&a.volkId===v.id).length;
@@ -2614,7 +2629,9 @@ window.togSkStandort=async(encOrt,e)=>{
   const cur=standorteObj[ort]||{};
   const newVal=!cur.schwarmkontrolle;
   setSS('syncing');
-  await setDoc(ud('standorte',ort),{name:ort,schwarmkontrolle:newVal,ts:serverTimestamp()});
+  // nur das Feld ändern, sonst gehen Ernten und GPS des Stands verloren
+  if(standorteObj[ort])await updateDoc(ud('standorte',ort),{schwarmkontrolle:newVal,ts:serverTimestamp()});
+  else await setDoc(ud('standorte',ort),{name:ort,schwarmkontrolle:newVal,ts:serverTimestamp()});
   setSS('ok');
 };
 let _skSort=false;
@@ -2625,6 +2642,7 @@ window.toggleSkSort=()=>{
   renderStandorte();setTimeout(initStandortSwipe,50);
 };
 function renderAll(){
+  if(!_gpsErst){_gpsErst=true;setTimeout(gpsSuchen,300);}
   if(activeVolkId)renderTL();
   else if(activeStandort)renderVL();
   else{renderStandorte();setTimeout(initStandortSwipe,50);}
@@ -3085,8 +3103,66 @@ async function dkAktion(s,a,fragen,ansagen){
   fragen.push('Nicht verstanden: '+typ);return null;
 }
 
+/* ---------- Stand per GPS ---------- */
+// Festlegen: am Stand einmal antippen, bis zu 15 s messen, die genaueste Messung speichern.
+// Erkennen: beim Öffnen (und beim Zurückkommen in die App) einmal messen; nächster Stand im Umkreis → Hinweis mit Diktat-Knopf.
+// Kein automatischer Sprung, damit ein Stand am Haus nicht bei jedem Öffnen aufgeht. Bei zwei nahen Ständen: Auswahl statt raten.
+const GPS_RADIUS=150;let _gpsZeit=0,_gpsErst=false,_gpsVorschlag=null,_gpsWeg=false;
+function gpsAbstand(a,b){const r=x=>x*Math.PI/180,dLa=r(b.lat-a.lat),dLo=r(b.lng-a.lng);const h=Math.sin(dLa/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLo/2)**2;return 2*6371000*Math.asin(Math.sqrt(h));}
+window.gpsFestlegen=()=>{
+  const ort=activeStandort;if(!ort)return;
+  if(!navigator.geolocation){alert('Dieses Gerät kann keinen Standort bestimmen.');return;}
+  if(!confirm('Stehst du gerade am Stand „'+ort+'“? Der Standort wird jetzt gemessen und für diesen Stand gespeichert.'))return;
+  const el=document.getElementById('detail-gps');el.textContent='Standort wird gemessen …';
+  let best=null,fertig=false,w=null,t=null;
+  const stopp=()=>{fertig=true;if(w!=null)navigator.geolocation.clearWatch(w);clearTimeout(t);};
+  const ende=async()=>{
+    if(fertig)return;stopp();
+    if(!best){alert('Kein Standort gefunden. Ist die Standortfreigabe für Chrome an?');renderGpsZeile();return;}
+    const g={lat:+best.latitude.toFixed(6),lng:+best.longitude.toFixed(6),gen:Math.round(best.accuracy),datum:today()};
+    if(g.gen>60&&!confirm('Die Messung ist ungenau (±'+g.gen+' m). Trotzdem speichern?')){renderGpsZeile();return;}
+    setSS('syncing');
+    try{if(standorteObj[ort])await updateDoc(ud('standorte',ort),{gps:g});else await setDoc(ud('standorte',ort),{name:ort,gps:g,ts:serverTimestamp()});setSS('ok');}
+    catch(e){console.error('GPS',e);alert('Speichern fehlgeschlagen.');renderGpsZeile();}
+  };
+  w=navigator.geolocation.watchPosition(p=>{if(!best||p.coords.accuracy<best.accuracy)best=p.coords;if(best.accuracy<=15)ende();},
+    e=>{if(e.code===1&&!fertig){stopp();alert('Der Standort ist für Buzz nicht freigegeben (Chrome → Website-Einstellungen → Standort).');renderGpsZeile();}},
+    {enableHighAccuracy:true,maximumAge:0,timeout:20000});
+  t=setTimeout(ende,15000);
+};
+function gpsSuchen(){
+  if(!navigator.geolocation||dk||Date.now()-_gpsZeit<30000)return;
+  const orte=aOrte(),mit=Object.values(standorteObj).filter(s=>s.gps&&typeof s.gps.lat==='number'&&orte.includes(s.name));
+  if(!mit.length)return;
+  _gpsZeit=Date.now();
+  navigator.geolocation.getCurrentPosition(p=>{
+    const hier={lat:p.coords.latitude,lng:p.coords.longitude},gen=p.coords.accuracy||0;
+    const nah=mit.map(s=>({name:s.name,d:gpsAbstand(hier,s.gps)})).filter(x=>x.d<=GPS_RADIUS+Math.min(gen,150)).sort((a,b)=>a.d-b.d);
+    let v=null;
+    if(nah.length===1||(nah.length>1&&nah[1].d-nah[0].d>Math.max(60,gen)))v={stand:nah[0].name};
+    else if(nah.length>1)v={wahl:nah.slice(0,3).map(x=>x.name)};
+    if(JSON.stringify(v)!==JSON.stringify(_gpsVorschlag))_gpsWeg=false;
+    _gpsVorschlag=v;renderGpsBanner();
+  },()=>{},{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+}
+function renderGpsBanner(){
+  const el=document.getElementById('gps-banner');if(!el)return;
+  const v=_gpsVorschlag;
+  if(!v||_gpsWeg){el.hidden=true;return;}
+  const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]),enc=x=>esc(encodeURIComponent(x).replace(/'/g,'%27'));
+  const zu='<button class="gb-zu" onclick="gpsWeg()" aria-label="Ausblenden">×</button>';
+  el.innerHTML=v.stand
+    ?'<div class="gb-kopf"><div><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg> Du bist am Stand <strong>'+esc(v.stand)+'</strong></div>'+zu+'</div><div class="gb-knoepfe"><button class="btn-primary" onclick="gpsDiktat(\''+enc(v.stand)+'\')">Diktat starten</button><button class="btn-sm" onclick="gpsOeffnen(\''+enc(v.stand)+'\')">Stand öffnen</button></div>'
+    :'<div class="gb-kopf"><div><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg> Welcher Stand ist es?</div>'+zu+'</div><div class="gb-knoepfe">'+v.wahl.map(n=>'<button class="btn-sm" style="font-size:15px;padding:9px 12px" onclick="gpsOeffnen(\''+enc(n)+'\')">'+esc(n)+'</button>').join('')+'</div>';
+  el.hidden=false;
+}
+window.gpsWeg=()=>{_gpsWeg=true;renderGpsBanner();};
+window.gpsOeffnen=n=>{showStandortDetail(decodeURIComponent(n));};
+window.gpsDiktat=n=>{showStandortDetail(decodeURIComponent(n));diktatStart({gps:true});};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&currentUid&&_gpsErst)gpsSuchen();});
+
 /* Sitzung starten und beenden */
-window.diktatStart=()=>{
+window.diktatStart=(opt)=>{
   if(dk||!activeStandort)return;
   if(!(window.SpeechRecognition||window.webkitSpeechRecognition)){alert('Das Diktat braucht Chrome (Spracherkennung).');return;}
   if(!navigator.onLine){alert('Das Diktat braucht Netz.');return;}
@@ -3102,7 +3178,8 @@ window.diktatStart=()=>{
   dkEl('dk-stimme').value=[...dkEl('dk-stimme').options].some(o=>o.value===st)?st:'Charon';
   dkEl('diktat').classList.add('open');
   dkStatus();dkSperren();dkWach();dkRecStart();
-  dkFn().then(f=>{const st=dkEl('dk-stimme').value;if(st!=='handy'&&dkEl('dk-vorlesen').checked&&navigator.onLine)f.sprich({text:'Hallo',stimme:st}).catch(()=>{});}).catch(()=>{});
+  if(opt&&opt.gps)dkSprich('Stand '+activeStandort); // Ansage, damit ein falsch erkannter Stand auffällt
+  else dkFn().then(f=>{const st=dkEl('dk-stimme').value;if(st!=='handy'&&dkEl('dk-vorlesen').checked&&navigator.onLine)f.sprich({text:'Hallo',stimme:st}).catch(()=>{});}).catch(()=>{});
 };
 window.dkStartwortSpeichern=()=>{try{localStorage.setItem('buzz_dk_startwort',dkStartwort()?'1':'0');}catch(_){}if(dk){dk.modus='warten';clearTimeout(dk.antwortT);dkStatus();}};
 window.dkVorlesenSpeichern=()=>{try{localStorage.setItem('buzz_dk_vorlesen',dkEl('dk-vorlesen').checked?'1':'0');}catch(_){}};

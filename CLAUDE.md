@@ -35,7 +35,7 @@ Live: https://fansypants.github.io/buzz/ – GitHub Pages aus `main` (Root). Was
 
 Alles nutzerbezogen unter `users/{uid}/…`, Zugriff über `uc(name)` (Collection) und `ud(name, id)` (Dokument):
 
-- `standorte` – referenziert über den **Namen**: `volk.ort` ist der Standortname. Umbenennen muss alle Völker mitziehen. `ernten: [{datum, eimer}]` hält die Honigernte pro Stand (aus dem Diktat, angezeigt in der Standansicht).
+- `standorte` – referenziert über den **Namen**: `volk.ort` ist der Standortname. Umbenennen muss alle Völker mitziehen. `ernten: [{datum, eimer}]` hält die Honigernte pro Stand (aus dem Diktat, angezeigt in der Standansicht). `gps: {lat, lng, gen, datum}` ist der Ort des Stands (`gen` = Messgenauigkeit in m). Einzelne Felder nur mit `updateDoc` ändern, ein `setDoc` auf einen bestehenden Stand löscht Ernten und GPS.
 - `voelker` – `archiviert: true` heißt abgegangen. `voelkerAlle` enthält alle, `voelker` nur die aktiven.
 - `aufgaben` – `text`, `volkId` (leer = ohne Volk), `datum`, `done`, `dringend`, optional `autoTyp` (`diagnose-ziehen`, `varroa-behandeln`, `tub-flugling`, `tub-brutling`, `diktat-klaerung`).
 - `eintraege` – Zeitleiste pro Volk (`volkId`), Feld `typ`: `inspektion`, `varroa` (Behandlung), `diagnose` (Gemülldiagnose), `tub`, `fuetterung`, `ernte`, `koenigin`, `abgang`, `erstellt`, `aufgabe`.
@@ -51,6 +51,12 @@ Feldnamen nie umbenennen oder umdeuten, ohne die bestehenden Dokumente mitzudenk
 - Android-Zurück: `popstate`-Handler am Ende des Scripts. Dort werden `showStandortDetail` und `showVolkDetail` zusätzlich mit `history.pushState` umwickelt. Wer sie ändert, muss beide Stellen kennen.
 - Das Script ist ein Modul. Alles, was aus `onclick="…"` aufgerufen wird, muss deshalb an `window` hängen (`window.saveVolk = …`).
 - „App herunterladen“ (`downloadApp`) speichert das aktuelle DOM samt gerenderter Daten, nicht den Quelltext.
+
+## Stand per GPS (`gps…` im Script)
+
+- „Standort hier festlegen“ in der Standansicht (`gpsFestlegen`): misst bis zu 15 s, speichert die genaueste Messung, fragt nach bei mehr als ±60 m.
+- Beim Öffnen und beim Zurückkommen in die App (höchstens alle 30 s) misst `gpsSuchen` einmal, aber nur wenn mindestens ein Stand GPS hat. Stand im Umkreis von 150 m (+ Messungenauigkeit) → Hinweis oben in der Standortliste mit „Diktat starten“ / „Stand öffnen“. Zwei Stände ähnlich nah → Auswahl statt raten. Kein automatischer Sprung.
+- Diktat aus dem Hinweis sagt den Stand laut an (`diktatStart({gps:true})`).
 
 ## Sprachdiktat (`dk…` im Script)
 
