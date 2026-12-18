@@ -775,7 +775,13 @@ function auswerten(karte, eintrag, d, stand, ms){
 function beschreibe(a, namen, hier, klaer){
   const wer = a.ganzerStand ? 'Ganzer Stand (' + hier.length + ' Völker)' : (a.volk || '');
   const t = [];
-  const gibts = n => { if (n && !namen.has(n)) klaer.push('„' + n + '“ gibt es nicht im Bestand'); };
+  // Volksnamen sind nur je Stand eindeutig: Das Volk muss am gewählten Stand stehen.
+  const hierNamen = new Set(hier.map(v => v.name)), stand = $('pStand').value;
+  const gibts = n => {
+    if (!n) return;
+    if (!namen.has(n)) klaer.push('„' + n + '“ gibt es nicht im Bestand');
+    else if (!hierNamen.has(n)) klaer.push('„' + n + '“ steht nicht am Stand ' + stand);
+  };
   if (!['neues_volk', 'ernte', 'korrektur'].includes(a.typ) && !a.ganzerStand){
     if (!a.volk) klaer.push((TYPNAME[a.typ] || a.typ) + ' ohne Volk');
     else gibts(a.volk);
@@ -828,11 +834,11 @@ function beschreibe(a, namen, hier, klaer){
       break;
     case 'umbenannt':
       t.push('in ' + (a.ziel || '?'));
-      if (a.ziel && namen.has(a.ziel)) klaer.push('„' + a.ziel + '“ gibt es schon');
+      if (a.ziel && hierNamen.has(a.ziel)) klaer.push('„' + a.ziel + '“ gibt es an diesem Stand schon');
       break;
     case 'neues_volk':
       t.push(a.ziel || '?');
-      if (a.ziel && namen.has(a.ziel)) klaer.push('„' + a.ziel + '“ gibt es schon');
+      if (a.ziel && hierNamen.has(a.ziel)) klaer.push('„' + a.ziel + '“ gibt es an diesem Stand schon');
       break;
     case 'ableger': t.push('Notiz beim Volk'); break;
     case 'ernte':
