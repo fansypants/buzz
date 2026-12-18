@@ -21,7 +21,7 @@ const MITTEL = ['Oxalsäure (Verdampfung)', 'Oxalsäure (Träufelbehandlung)', '
 const FUTTER = ['Weizenstärkesirup', 'Zuckerrübensirup', 'Zuckerlösung (1:1)', 'Zuckerlösung (2:1)',
   'Futterteig', 'Futterwabe', 'Invertzucker', 'Andere'];
 const TYPEN = ['inspektion', 'windel_rein', 'milben', 'behandlung', 'fuetterung', 'koenigin', 'tot',
-  'vereinigt', 'umbenannt', 'neues_volk', 'ableger', 'ernte', 'notiz', 'korrektur'];
+  'vereinigt', 'umbenannt', 'neues_volk', 'ableger', 'ernte', 'notiz', 'aufgabe', 'korrektur'];
 
 const jaNein = {type: 'string', enum: ['ja', 'nein']};
 const plusMinus = {type: 'string', enum: ['plus', 'minus']};
@@ -29,8 +29,6 @@ const plusMinus = {type: 'string', enum: ['plus', 'minus']};
 const TOOL = {
   name: 'eintraege',
   description: 'Die Einträge, die aus dem Diktatabschnitt hervorgehen.',
-  // strict: Die Eingaben folgen garantiert dem Schema (wichtig, wo kein Werkzeugzwang möglich ist).
-  strict: true,
   input_schema: {
     type: 'object',
     properties: {
@@ -53,7 +51,9 @@ const TOOL = {
             brutraum: plusMinus,
             drohnenrahmen: plusMinus,
             bienen: {type: 'string', description: 'Römisch = Wabengassen, arabisch = geschätzte Bienen'},
-            milben: {type: 'number'},
+            milben: {type: 'number', description: 'gezählte Milben auf der Windel'},
+            milbenProTag: {type: 'number', description: 'nur wenn direkt eine Rate angesagt wird („zwei pro Tag“)'},
+            tage: {type: 'number', description: 'aufgabe: in wie vielen Tagen fällig; leer = heute'},
             mittel: {type: 'string', enum: MITTEL},
             menge: {type: 'number', description: 'Liter je Volk'},
             art: {type: 'string', enum: FUTTER},
@@ -80,8 +80,7 @@ const TOOL = {
 // Haiku 5.5 erlaubt den Werkzeugzwang. Sonnet 5.5 lehnt ihn ab (400) und denkt vorher nach:
 // dort „auto“ plus die Anweisung im Prompt und mehr Platz für die Antwort.
 const ZWANG = ['claude-haiku-5-5'];
-// Haiku läuft bewährt ohne strict; strict nur dort, wo kein Werkzeugzwang möglich ist.
-const {strict: _strict, ...TOOL_OHNE_STRICT} = TOOL;
+// strict geht nicht: Die API meldet „Schema is too complex“. Sonnet folgt der Anweisung im Prompt.
 
 const SYSTEM = `Du zerlegst diktierte Notizen eines Imkers vom Bienenstand in Einträge für seine App „Buzz“. Antworte immer mit genau einem Aufruf des Werkzeugs „eintraege“.
 
@@ -119,7 +118,7 @@ inspektion – Kippkontrolle und Durchsicht. Nur Gesagtes setzen:
 - honigraum, brutraum, drohnenrahmen: „drauf“, „rein“, „gegeben“ = plus. „runter“, „raus“ = minus.
 - bienen: „acht Gassen“ = „VIII“; geschätzte Bienen arabisch („12000“).
 windel_rein – Windel bzw. Schublade eingeschoben.
-milben – Windelergebnis: milben = gezählte Zahl.
+milben – Windelergebnis: milben = gezählte Zahl. Wird direkt eine Rate genannt („zwei pro Tag“), stattdessen milbenProTag.
 behandlung – Varroabehandlung. mittel aus der Liste („Ameisensäure Kurzzeit“ = „Ameisensäure (Kurzzeitbehandlung)“). Ist die Art nicht eindeutig, mittel weglassen und das Gesagte in notiz. „Flugling behandelt“ = behandlung mit notiz „Flugling behandelt“.
 fuetterung – menge in Litern je Volk. art nur, wenn gesagt.
 koenigin – nur wenn eine Königin neu ist oder gerade gezeichnet wurde, nicht für „Königin gesehen“. farbe. neueKoenigin = true bei „neue Königin“, „umgeweiselt“; false bei „gezeichnet“.
@@ -130,6 +129,7 @@ neues_volk – „neues Volk Nordost fünf“: ziel = „NO 5“, volk leer.
 ableger – „Ableger gemacht“ beim Volk.
 ernte – „Ernte <Stand>, 6 Eimer“: stand aus der Standliste, eimer = Zahl, kein Volk.
 notiz – sonstige relevante Beobachtung.
+aufgabe – etwas, das er später erledigen will („Aufgabe: …“, „muss in drei Tagen nochmal nachschauen“): beim betroffenen Volk, notiz = was zu tun ist (kurz, ohne Datum), tage = in wie vielen Tagen („morgen“ = 1, „nächste Woche“ = 7, „in drei Tagen“ = 3).
 korrektur – „nee, nicht X, sondern Y“: bezug = id der betroffenen Aktion aus dem Kontext, ziel = richtiges Volk.
 
 ## Ganzer Stand
@@ -144,6 +144,8 @@ Kontext SO 4: „königin gesehen stifte ja honigraum drauf“
 → aktionen: [], klaerung: [], aktuellesVolk: SO 4
 „vom stand wald südwest sechs mit südost eins vereinigt“ (SW 6 steht am Stand Wald)
 → [{typ: vereinigt, volk: SW 6, stand: Wald, ziel: SO 1}], aktuellesVolk: SO 1
+Kontext SO 4: „da muss ich in drei tagen nochmal nach den zellen schauen“
+→ [{typ: aufgabe, volk: SO 4, notiz: Weiselzellen kontrollieren, tage: 3}], aktuellesVolk: SO 4
 „südost drei blaue königin gesehen“
 → [{typ: inspektion, volk: SO 3, koenigin: ja, farbe: Blau}], aktuellesVolk: SO 3
 „südost sieben königin gezeichnet gelb“ (SO 7 steht nicht am Stand)
@@ -205,7 +207,7 @@ exports.diktat = onCall({
       // Bestand ändert sich während einer Sitzung nicht: zwischenspeichern.
       {type: 'text', text: bestandsText(stand, voelker, standorte), cache_control: {type: 'ephemeral'}}
     ],
-    tools: [ZWANG.includes(modell) ? TOOL_OHNE_STRICT : TOOL],
+    tools: [TOOL],
     tool_choice: ZWANG.includes(modell) ? {type: 'tool', name: 'eintraege'} : {type: 'auto'},
     messages: [{role: 'user', content: kontext}]
   };

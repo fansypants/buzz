@@ -616,7 +616,7 @@ const PREISE = {'claude-haiku-5-5': [0.10, 0.125, 0.01, 0.50], 'claude-sonnet-5-
 const FARBJAHRE = {'Weiß': [1, 6], 'Gelb': [2, 7], 'Rot': [3, 8], 'Grün': [4, 9], 'Blau': [5, 0]};
 const TYPNAME = {inspektion: 'Durchsicht', windel_rein: 'Windel rein', milben: 'Windel', behandlung: 'Behandlung',
   fuetterung: 'Fütterung', koenigin: 'Königin', tot: 'Abgang', vereinigt: 'Vereinigt', umbenannt: 'Umbenannt',
-  neues_volk: 'Neues Volk', ableger: 'Ableger', ernte: 'Ernte', notiz: 'Notiz', korrektur: 'Korrektur'};
+  neues_volk: 'Neues Volk', ableger: 'Ableger', ernte: 'Ernte', notiz: 'Notiz', aufgabe: 'Aufgabe', korrektur: 'Korrektur'};
 
 let uid = null, voelker = [], standorte = [];
 let aktuellesVolk = '', letzte = [], nr = 0, summeUsd = 0, aufrufe = 0, protokoll = [];
@@ -826,7 +826,17 @@ function beschreibe(a, namen, hier, klaer){
       break;
     }
     case 'windel_rein': break;
-    case 'milben': t.push((a.milben != null ? a.milben : '?') + ' Milben (Tage und Milben/Tag rechnet Buzz)'); break;
+    case 'milben':
+      if (a.milbenProTag != null) t.push(zahl(a.milbenProTag) + ' Milben pro Tag (direkt angesagt)');
+      else t.push((a.milben != null ? a.milben : '?') + ' Milben (Tage und Milben/Tag rechnet Buzz)');
+      break;
+    case 'aufgabe': {
+      // Fälligkeit rechnet der Client: heute + tage, als ISO-Datum wie in Buzz.
+      const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + (a.tage > 0 ? Math.round(a.tage) : 0));
+      t.push('fällig ' + d.toLocaleDateString('de-DE', {weekday: 'short', day: 'numeric', month: 'numeric'}));
+      if (!a.notiz) klaer.push((wer || '?') + ': Aufgabe ohne Text');
+      break;
+    }
     case 'behandlung':
       if (a.mittel) t.push(a.mittel); else klaer.push((wer || '?') + ': Behandlungsmittel unklar');
       break;
