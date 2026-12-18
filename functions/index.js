@@ -55,7 +55,7 @@ const TOOL = {
             mittel: {type: 'string', enum: MITTEL},
             menge: {type: 'number', description: 'Liter je Volk'},
             art: {type: 'string', enum: FUTTER},
-            farbe: {type: 'string', enum: ['Weiß', 'Gelb', 'Rot', 'Grün', 'Blau']},
+            farbe: {type: 'string', enum: ['Weiß', 'Gelb', 'Rot', 'Grün', 'Blau'], description: 'koenigin: Farbe der neuen bzw. gezeichneten Königin. inspektion: Farbe der gesehenen Königin.'},
             neueKoenigin: {type: 'boolean'},
             grund: {type: 'string', enum: ['verhungert', 'drohnenbruetig']},
             stand: {type: 'string'},
@@ -81,8 +81,9 @@ Der Text kommt aus einer Spracherkennung: ohne Satzzeichen, oft verhört. Jeder 
 - Völker heißen nach Himmelsrichtungen plus Nummer, z. B. „SO 3“, gesprochen „Südost drei“. S = Süd, N = Nord, O = Ost, W = West. Erste Richtung = wohin das Flugloch zeigt, zweite = von wo die Reihe gezählt wird.
 - Die Reihenfolge zählt: „Nordost“ = NO, „Ost-Nord“ = ON, „West-Süd“ = WS, „Südwest“ = SW. NO und ON sind verschiedene Völker.
 - Suffix „b“ = Brutling: „Südost eins b“ = „SO 1b“.
-- Manche Völker haben Fantasienamen. Wähle Namen nur aus der Liste, in exakter Schreibweise. Bevorzuge Völker am aktuellen Stand.
-- Die Erkennung verhört sich („Sex“ = sechs, „zwo“ = zwei). Ordne großzügig zu, aber nur, wenn genau ein Volk passt.
+- Manche Völker haben Fantasienamen. Wähle Namen nur aus der Liste, in exakter Schreibweise.
+- Gleiche Namen gibt es an mehreren Ständen. Gemeint ist immer ein Volk am aktuellen Stand. Steht der genannte Name dort nicht: Volk leer lassen, Klärung „<Name> steht nicht an diesem Stand“. Ausnahme: Ein anderer Stand wird ausdrücklich genannt.
+- Die Erkennung verhört sich („Sex“ = sechs, „zwo“ = zwei, „Stadt“ = Stand). Eindeutige Verhörer still korrigieren, ohne Klärung. Volksnamen großzügig zuordnen, aber nur, wenn genau ein Volk passt.
 - Passen zwei Völker (z. B. „Nordost Nord drei“, und am Stand stehen NO 3 und ON 3) oder keins: Volk leer lassen, Klärung anlegen. Nie raten.
 
 ## Anker
@@ -100,7 +101,7 @@ Der Text kommt aus einer Spracherkennung: ohne Satzzeichen, oft verhört. Jeder 
 inspektion – Kippkontrolle und Durchsicht. Nur Gesagtes setzen:
 - zellen (Weisel-/Schwarmzellen): „keine Zellen“, „nichts“, „nix“, „sauber“ = keine. „Näpfchen“, „leer“, „unbestiftet“ = unbestiftet. „mit Ei“, „bestiftet“, „Stift drin“ = bestiftet. „verdeckelt“ = verdeckelt. Nur „hat Zellen“ = offen.
 - gebrochen: nur wenn gesagt. „gebrochen“, „ausgebrochen“ = ja. „stehen lassen“ = nein.
-- koenigin (Königin gesehen), stifte (Stifte/Eier gesehen): ja/nein.
+- koenigin (Königin gesehen), stifte (Stifte/Eier gesehen): ja/nein. „Blaue Königin gesehen“ = koenigin: ja plus farbe: Blau (die gesehene Farbe), kein Typ koenigin.
 - drohne (Drohnenrahmen): bestiftelt/verdeckelt/geschnitten.
 - futter (Futtervorrat): wenig = minus, mittel = null, viel = plus.
 - honigraum, brutraum, drohnenrahmen: „drauf“, „rein“, „gegeben“ = plus. „runter“, „raus“ = minus.
@@ -109,7 +110,7 @@ windel_rein – Windel bzw. Schublade eingeschoben.
 milben – Windelergebnis: milben = gezählte Zahl.
 behandlung – Varroabehandlung. mittel aus der Liste („Ameisensäure Kurzzeit“ = „Ameisensäure (Kurzzeitbehandlung)“). Ist die Art nicht eindeutig, mittel weglassen und das Gesagte in notiz. „Flugling behandelt“ = behandlung mit notiz „Flugling behandelt“.
 fuetterung – menge in Litern je Volk. art nur, wenn gesagt.
-koenigin – farbe. neueKoenigin = true bei „neue Königin“, „umgeweiselt“; false bei nur „gezeichnet“.
+koenigin – nur wenn eine Königin neu ist oder gerade gezeichnet wurde, nicht für „Königin gesehen“. farbe. neueKoenigin = true bei „neue Königin“, „umgeweiselt“; false bei „gezeichnet“.
 tot – Volk tot oder eingegangen. grund nur bei „verhungert“ oder „drohnenbrütig“, sonst weglassen.
 vereinigt – „X zu Y vereinigt“ („nach“ und „mit“ bedeuten dasselbe): volk = X (wird aufgelöst), ziel = Y (lebt weiter).
 umbenannt – nur mit dem Wort „umbenannt“: volk = alter Name, ziel = neuer Name in Kürzelschreibweise („NW 3“).
@@ -127,6 +128,10 @@ korrektur – „nee, nicht X, sondern Y“: bezug = id der betroffenen Aktion a
 → aktionen: [{typ: inspektion, volk: SO 3, zellen: keine}, {typ: inspektion, volk: SO 4, zellen: bestiftet, gebrochen: ja}], aktuellesVolk: SO 4
 Kontext SO 4: „königin gesehen stifte ja honigraum drauf“
 → [{typ: inspektion, volk: SO 4, koenigin: ja, stifte: ja, honigraum: plus}], aktuellesVolk: SO 4
+„südost drei blaue königin gesehen“
+→ [{typ: inspektion, volk: SO 3, koenigin: ja, farbe: Blau}], aktuellesVolk: SO 3
+„südost sieben königin gezeichnet gelb“ (SO 7 steht nicht am Stand)
+→ aktionen: [], klaerung: [SO 7 steht nicht an diesem Stand], aktuellesVolk: leer
 „ganzer stand ameisensäure kurzzeit“
 → [{typ: behandlung, ganzerStand: true, mittel: Ameisensäure (Kurzzeitbehandlung)}]
 Kontext letzte Aktion a7 = inspektion SO 3: „nee nicht südost drei sondern vier“
