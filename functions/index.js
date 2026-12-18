@@ -189,7 +189,7 @@ exports.diktat = onCall({
     messages: [{role: 'user', content: kontext}]
   };
 
-  const key = ANTHROPIC_API_KEY.value();
+  const key = (ANTHROPIC_API_KEY.value() || '').trim();
   if (!key) throw new HttpsError('failed-precondition', 'Secret ANTHROPIC_API_KEY fehlt.');
   const t0 = Date.now();
   let res;
@@ -197,8 +197,9 @@ exports.diktat = onCall({
     res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: {
-        'x-api-key': key,
-        'anthropic-version': '2023-06-01',
+        // Bearer ist laut Doku der Standard; persönliche Schlüssel (sk-ant-usr-…) lehnen x-api-key teils ab.
+        'authorization': 'Bearer ' + key,
+        'anthropic-version': '2026-10-21',
         'content-type': 'application/json'
       },
       body: JSON.stringify(body)
