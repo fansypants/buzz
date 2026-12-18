@@ -173,6 +173,9 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 .filter-chip { font-size:13px; padding:5px 12px; border-radius:20px; border:1px solid var(--border); background:var(--bg2); cursor:pointer; font-family:inherit; color:var(--text2); font-weight:500; }
 .filter-chip.active { background:var(--green); color:white; border-color:var(--green); }
 #print-area { display:none; }
+.kal-knoepfe { display:flex; gap:8px; margin-bottom:12px; } .kal-knoepfe .btn-primary { flex:1; }
+.kal-hilfe { font-size:13px; line-height:1.5; color:var(--text2); background:var(--bg); border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px 12px; margin-bottom:6px; }
+.kal-hilfe strong { color:var(--text); }
 .bb-abschnitt { margin:6px 0 22px; }
 .bb-kopf { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
 .bb-titel { font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--text2); font-weight:600; }
@@ -375,6 +378,16 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
   </div>
   <div id="bb-content" style="padding:0 16px 60px;"></div>
 </div>
+<div class="modal-overlay" id="modal-kalender">
+  <div class="modal">
+    <div class="modal-title">📅 Aufgaben im Kalender</div>
+    <div class="modal-subtitle">Abonniere diesen Link einmal im Google-Kalender. Danach stehen alle offenen Aufgaben mit Datum dort, neue kommen von selbst dazu. Google gleicht alle paar Stunden ab.</div>
+    <div class="form-row"><label class="form-label">Dein geheimer Kalender-Link</label><input class="form-input" id="kal-link" readonly onclick="this.select()" value="wird geladen …"></div>
+    <div class="kal-knoepfe"><button class="btn-primary" id="kal-kopieren" onclick="kalKopieren()">Link kopieren</button></div>
+    <div class="kal-hilfe"><strong>So geht's (am Computer):</strong> calendar.google.com → links bei „Weitere Kalender“ auf + → „Per URL“ → Link einfügen → „Kalender hinzufügen“.<br><strong>Erinnerung:</strong> In den Einstellungen des neuen Kalenders unter „Benachrichtigungen für ganztägige Termine“ z. B. „1 Tag vorher, 18:00“ eintragen. Erinnerungen aus abonnierten Kalendern übernimmt Google sonst nicht.<br>Überfällige Aufgaben stehen immer am heutigen Tag. Wer den Link hat, sieht deine Aufgaben – nicht weitergeben.</div>
+    <div class="modal-actions"><button class="btn-sm" style="margin-right:auto;" onclick="kalNeu()">Neuen Link erzeugen</button><button class="btn-sm" onclick="closeModal('modal-kalender');exportICS()">Einmalig als Datei</button><button class="btn-sm" onclick="closeModal('modal-kalender')">Schließen</button></div>
+  </div>
+</div>
 <div class="modal-overlay" id="modal-bezug" style="z-index:600;">
   <div class="modal">
     <div class="modal-title" id="bezug-titel">Gekauftes Mittel</div>
@@ -442,7 +455,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
     </div>
   </div>
   <div id="tab-aufgaben" class="section">
-    <div class="section-header"><span class="section-title" id="aufgaben-title">Aufgaben</span><div style="display:flex;gap:6px;"><button class="btn-sm" onclick="exportICS()" title="Termine als Kalenderdatei">📅 Kalender</button><button class="btn-sm" onclick="printAufgaben()" title="Aufgaben nach Standort drucken">🖨️ Drucken</button><button class="btn-primary" onclick="openAufgabeModal([])">+ Aufgabe</button></div></div>
+    <div class="section-header"><span class="section-title" id="aufgaben-title">Aufgaben</span><div style="display:flex;gap:6px;"><button class="btn-sm" onclick="openKalender()" title="Aufgaben im Google-Kalender">📅 Kalender</button><button class="btn-sm" onclick="printAufgaben()" title="Aufgaben nach Standort drucken">🖨️ Drucken</button><button class="btn-primary" onclick="openAufgabeModal([])">+ Aufgabe</button></div></div>
     <div class="filter-bar" id="filter-bar"></div>
     <div class="card"><div id="aufgaben-list"></div></div>
   </div>
@@ -2341,6 +2354,22 @@ window.exportICS=()=>{
   setTimeout(()=>{document.body.removeChild(a2);URL.revokeObjectURL(url);},400);
 };
 
+// Kalender-Abo: geheimer Link von der Funktion „kalenderLink“, Google holt sich die Aufgaben über „kalender“ selbst ab
+async function kalLaden(neu){
+  const el=document.getElementById('kal-link');el.value='wird geladen …';
+  if(!navigator.onLine){el.value='Kein Netz – später nochmal öffnen.';return;}
+  try{const r=await (await dkFn()).kalenderLink({neu:!!neu});el.value=r.data.url;}
+  catch(e){console.error('Kalender',e);el.value='Link nicht verfügbar ('+(e.code||e.message||e)+')';}
+}
+window.openKalender=()=>{document.getElementById('kal-kopieren').textContent='Link kopieren';openModal('modal-kalender');kalLaden(false);};
+window.kalNeu=()=>{if(confirm('Neuen Link erzeugen? Der alte hört dann sofort auf zu gehen, du musst den neuen im Google-Kalender abonnieren.'))kalLaden(true);};
+window.kalKopieren=async()=>{
+  const el=document.getElementById('kal-link'),b=document.getElementById('kal-kopieren');
+  if(!/^https:/.test(el.value))return;
+  try{await navigator.clipboard.writeText(el.value);}catch(_){el.select();try{document.execCommand('copy');}catch(__){}}
+  b.textContent='Kopiert ✓';setTimeout(()=>{b.textContent='Link kopieren';},2000);
+};
+
 window.printAufgaben=()=>{
   const t=today();
   const esc=x=>String(x||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
@@ -2798,7 +2827,7 @@ const dkEl=id=>document.getElementById(id);
 async function dkFn(){
   // erst beim Diktat laden: die App startet weiter ohne Netz
   if(!_dkCall){const m=await import('https://www.gstatic.com/firebasejs/11.0.0/firebase-functions.js'),f=m.getFunctions(app,'europe-west3');
-    _dkCall={diktat:m.httpsCallable(f,'diktat',{timeout:60000}),sprich:m.httpsCallable(f,'sprich',{timeout:20000}),frage:m.httpsCallable(f,'frage',{timeout:60000})};}
+    _dkCall={diktat:m.httpsCallable(f,'diktat',{timeout:60000}),sprich:m.httpsCallable(f,'sprich',{timeout:20000}),frage:m.httpsCallable(f,'frage',{timeout:60000}),kalenderLink:m.httpsCallable(f,'kalenderLink',{timeout:20000})};}
   return _dkCall;
 }
 // „SO 2b“ vorlesen als „Südost 2 b“

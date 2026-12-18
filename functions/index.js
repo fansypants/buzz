@@ -2,10 +2,14 @@
 // Der API-Schlüssel liegt als Secret ANTHROPIC_API_KEY in Firebase, nie im Browser.
 // Die Funktion schreibt nichts in Firestore, sie liefert nur Vorschläge zurück.
 
-const {onCall, HttpsError} = require('firebase-functions/v2/https');
+const {onCall, onRequest, HttpsError} = require('firebase-functions/v2/https');
 const {defineSecret} = require('firebase-functions/params');
 const logger = require('firebase-functions/logger');
-const {applicationDefault} = require('firebase-admin/app');
+const {applicationDefault, initializeApp} = require('firebase-admin/app');
+const {getFirestore} = require('firebase-admin/firestore');
+const crypto = require('crypto');
+
+initializeApp();
 
 const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
 
@@ -361,4 +365,105 @@ exports.frage = onCall({
   const antwort = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join(' ').replace(/\s+/g, ' ').trim();
   logger.info('frage', {modell: j.model, usage: j.usage, stop: j.stop_reason, ms: Date.now() - t0});
   return {antwort, usage: j.usage || {}, modell: j.model || modell, ms: Date.now() - t0};
+});
+
+// ---------- Kalender-Abo ----------
+// Geheimer Link, den Google Kalender abonniert: offene Aufgaben mit Datum als ganztägige Termine.
+// Der Schlüssel liegt in users/{uid}/einstellungen/kalender und wird nur von hier aus (Admin) geschrieben.
+const KAL_URL = 'https://europe-west3-' + (process.env.GCLOUD_PROJECT || 'buzz-1ed32') + '.cloudfunctions.net/kalender';
+// wie AUTOTYP_INFO in index.html: gleiche Art am gleichen Stand und Tag wird ein Termin
+const KAL_GRUPPEN = {
+  'tub-flugling': ['✂️', 'Flugling', 'Fluglinge', ' behandeln'],
+  'tub-brutling': ['✂️', 'Brutling', 'Brutlinge', ' behandeln'],
+  'varroa-behandeln': ['💊', 'Volk', 'Völker', ' behandeln'],
+  'diagnose-ziehen': ['👓', 'Windel', 'Windeln', ' auszählen'],
+  'diagnose-wirkung': ['👓', 'Wirkkontrolle', 'Wirkkontrollen', ''],
+  'diagnose-erfolg': ['👓', 'Erfolgskontrolle', 'Erfolgskontrollen', '']
+};
+
+exports.kalenderLink = onCall({region: 'europe-west3', timeoutSeconds: 20, memory: '256MiB', maxInstances: 2}, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Nicht angemeldet.');
+  const uid = req.auth.uid;
+  if (!ERLAUBT.includes(uid)) throw new HttpsError('permission-denied', 'Dieses Konto ist nicht freigeschaltet.');
+  const ref = getFirestore().doc('users/' + uid + '/einstellungen/kalender');
+  const snap = await ref.get();
+  let token = snap.exists ? snap.get('token') : '';
+  if (!token || (req.data && req.data.neu)) {
+    token = crypto.randomBytes(24).toString('base64url');
+    await ref.set({token, erstellt: new Date().toISOString()});
+  }
+  return {url: KAL_URL + '?t=' + token};
+});
+
+function kalGleich(a, b) {
+  const x = Buffer.from(String(a)), y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+function kalText(x) { return String(x || '').replace(/\\/g, '\\\\').replace(/([,;])/g, '\\$1').replace(/\r?\n/g, '\\n'); }
+function kalFalten(z) { // lange Zeilen umbrechen (RFC 5545), nach Zeichen statt Bytes, Emojis bleiben ganz
+  const c = Array.from(z), t = [];
+  for (let i = 0; i < c.length; i += 70) t.push((i ? ' ' : '') + c.slice(i, i + 70).join(''));
+  return t.join('\r\n');
+}
+function kalTag(iso, n) { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function kalDatum(iso) { const [y, m, d] = iso.split('-'); return d + '.' + m + '.' + y; }
+
+exports.kalender = onRequest({region: 'europe-west3', timeoutSeconds: 30, memory: '256MiB', maxInstances: 2, invoker: 'public'}, async (req, res) => {
+  const t = String(req.query.t || '');
+  const db = getFirestore();
+  let uid = null;
+  if (t.length >= 20) {
+    for (const u of ERLAUBT) {
+      const d = await db.doc('users/' + u + '/einstellungen/kalender').get();
+      if (d.exists && d.get('token') && kalGleich(d.get('token'), t)) { uid = u; break; }
+    }
+  }
+  if (!uid) { res.status(404).send('Nicht gefunden'); return; }
+  const [aufSnap, volkSnap] = await Promise.all([
+    db.collection('users/' + uid + '/aufgaben').where('done', '==', false).get(),
+    db.collection('users/' + uid + '/voelker').get()
+  ]);
+  const voelker = {};
+  volkSnap.forEach(d => { voelker[d.id] = d.data(); });
+  const heute = new Date().toLocaleDateString('sv-SE', {timeZone: 'Europe/Berlin'});
+  // überfällige offene Aufgaben stehen heute im Kalender, sonst verschwinden sie in der Vergangenheit
+  const termine = {};
+  aufSnap.forEach(d => {
+    const a = d.data();
+    if (!a.datum || !/^\d{4}-\d{2}-\d{2}$/.test(a.datum)) return;
+    const v = a.volkId ? voelker[a.volkId] : null, ort = v ? (v.ort || '') : '';
+    const tag = a.datum < heute ? heute : a.datum;
+    const g = a.autoTyp && KAL_GRUPPEN[a.autoTyp] && ort ? a.autoTyp + '|' + ort + '|' + tag : 'a|' + d.id;
+    (termine[g] = termine[g] || {tag, ort, autoTyp: g.startsWith('a|') ? '' : a.autoTyp, liste: []}).liste.push({a, v, id: d.id});
+  });
+  const stempel = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+  const Z = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Bergwaldhonig//Buzz//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    'X-WR-CALNAME:Buzz – Imkerei', 'X-WR-TIMEZONE:Europe/Berlin', 'REFRESH-INTERVAL;VALUE=DURATION:PT2H', 'X-PUBLISHED-TTL:PT2H'];
+  Object.entries(termine).forEach(([k, g]) => {
+    const dringend = g.liste.some(x => x.a.dringend || (x.a.eskalationAb && heute >= x.a.eskalationAb));
+    const alt = g.liste.map(x => x.a.datum).sort()[0];
+    const ueber = alt < heute ? ' (überfällig seit ' + kalDatum(alt) + ')' : '';
+    let titel, text;
+    if (g.liste.length > 1) {
+      const [icon, eins, viele, verb] = KAL_GRUPPEN[g.autoTyp];
+      const namen = g.liste.map(x => x.v ? x.v.name : '?').sort((a, b) => a.localeCompare(b, 'de', {numeric: true}));
+      titel = icon + ' ' + g.liste.length + ' ' + viele + verb + ' – ' + g.ort;
+      text = namen.join(', ') + '\n\n' + g.liste.map(x => (x.v ? x.v.name + ': ' : '') + x.a.text).join('\n');
+    } else {
+      const {a, v} = g.liste[0];
+      titel = (v ? v.name + ': ' : '') + a.text;
+      text = a.text + (v ? '\nVolk: ' + v.name : '') + (g.ort ? '\nStand: ' + g.ort : '');
+    }
+    titel = (dringend ? '❗ ' : '') + titel + ueber;
+    const uid2 = 'buzz-' + crypto.createHash('sha1').update(k).digest('hex').slice(0, 16) + '@bergwaldhonig';
+    Z.push('BEGIN:VEVENT', 'UID:' + uid2, 'DTSTAMP:' + stempel,
+      'DTSTART;VALUE=DATE:' + g.tag.replace(/-/g, ''), 'DTEND;VALUE=DATE:' + kalTag(g.tag, 1).replace(/-/g, ''),
+      'SUMMARY:' + kalText(titel), 'DESCRIPTION:' + kalText(text), 'TRANSP:TRANSPARENT');
+    if (g.ort) Z.push('LOCATION:' + kalText(g.ort));
+    Z.push('END:VEVENT');
+  });
+  Z.push('END:VCALENDAR');
+  res.set('Content-Type', 'text/calendar; charset=utf-8');
+  res.set('Cache-Control', 'no-cache, no-store');
+  res.send(Z.map(kalFalten).join('\r\n') + '\r\n');
 });
