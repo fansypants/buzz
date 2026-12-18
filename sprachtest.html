@@ -13,6 +13,7 @@
     :root{ --bg:#1B1916; --ink:#EEE9E0; --mute:#9D9589; --line:#37322B; --soft:#25221E; }
   }
   *{box-sizing:border-box}
+  [hidden]{display:none!important}
   html,body{margin:0;background:var(--bg);color:var(--ink)}
   body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
   main{max-width:640px;margin:0 auto;padding:16px 16px 56px}
@@ -55,6 +56,16 @@
   #reportBox{display:none;width:100%;height:160px;margin-top:8px;font:12px ui-monospace,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px}
   .warn{color:var(--bad);font-weight:600;margin-bottom:10px}
   ol{padding-left:20px;margin:6px 0;font-size:15px}
+  .field{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:48px;flex:1;min-width:0}
+  .grid2{display:grid;gap:10px;margin:10px 0}
+  #pAnker{font-weight:600;margin:10px 0 4px}
+  #pKosten,#pBestand{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+  #pKosten{margin-top:8px}
+  .pcall{border-bottom:1px solid var(--line);padding:8px 0}
+  .pin{color:var(--mute);font-style:italic}
+  .pa{padding:2px 0}
+  .pk{color:var(--bad);padding:2px 0}
+  .pmeta{color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -95,6 +106,30 @@
     <div id="summary"></div>
   </section>
 
+  <section id="parserSec">
+    <h2>Parser-Test (Claude)</h2>
+    <p class="sub" style="margin:0 0 8px">Schickt Diktat oder getippten Text an Claude und zeigt, welche Einträge daraus würden. Liest deine Völker, schreibt nichts.</p>
+    <div id="pLogin" class="row"><button id="btnLogin">Mit Google anmelden</button></div>
+    <div id="pBody" hidden>
+      <div id="pBestand"></div>
+      <div class="grid2">
+        <label>Stand <select id="pStand"></select></label>
+        <label>Modell <select id="pModell"><option value="claude-haiku-5-5">Haiku 5.5</option><option value="claude-sonnet-5-5">Sonnet 5.5</option></select></label>
+      </div>
+      <div class="row">
+        <input class="field" id="pText" type="text" placeholder="z. B. südost drei hat zellen bestiftet" autocomplete="off">
+        <button id="pSend">Senden</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="main" id="btnParserDiktat" disabled>Diktat → Parser</button>
+        <button id="pReset">Zurücksetzen</button>
+      </div>
+      <div id="pAnker">Aktuelles Volk: –</div>
+      <div id="pOut"></div>
+      <div id="pKosten"></div>
+    </div>
+  </section>
+
   <section>
     <h2>Mitschrift</h2>
     <div id="log"></div>
@@ -129,6 +164,7 @@
       <ol>
         <li><b>Ansage-Test</b> (ca. 5 Min., geht auch am Küchentisch): Handy hinlegen, starten, still sein. Sobald ein Volksname erscheint (Handy vibriert), ihn sofort laut vorlesen.</li>
         <li><b>Freies Sprechen</b>: am Stand ganz normal arbeiten und reden. Lücken stehen rot in der Mitschrift.</li>
+        <li><b>Parser-Test</b>: Stand wählen, dann Sätze eintippen oder „Diktat → Parser“ und lossprechen. Jede Erkennung geht einzeln an Claude.</li>
         <li>Nebenbei drauf achten, ob es bei jedem Neustart piept.</li>
         <li>„Protokoll kopieren“ und in den Chat kleben.</li>
       </ol>
@@ -304,6 +340,7 @@ function onResult(e){
       finalsDone.add(i);
       addLine('final', txt, now());
       heard(txt, true);
+      if (mode === 'parser' && window.buzzParser) window.buzzParser.senden(txt);
     } else {
       interim += txt + ' ';
     }
@@ -502,7 +539,9 @@ function setButtons(){
   $('btnTest').disabled = running || !SR;
   $('btnFree').disabled = running || !SR;
   $('btnStop').disabled = !running;
-  $('btnCopy').disabled = !t0;
+  const pb = $('btnParserDiktat');
+  if (pb) pb.disabled = running || !SR || !(window.buzzParser && window.buzzParser.bereit);
+  $('btnCopy').disabled = !t0 && !(window.buzzParser && window.buzzParser.anzahl());
 }
 
 function warn(msg){ const w = $('warn'); w.hidden = false; w.textContent = msg; }
@@ -513,7 +552,7 @@ function buildReport(){
   const L = [];
   L.push('Buzz Sprachtest · ' + new Date().toLocaleString('de-DE'));
   L.push('Gerät: ' + navigator.userAgent);
-  L.push('Modus: ' + (mode === 'test' ? 'Ansage-Test' : 'Freies Sprechen') +
+  L.push('Modus: ' + ({test: 'Ansage-Test', free: 'Freies Sprechen', parser: 'Diktat → Parser'}[mode] || '–') +
          ' · Verzögerung ' + $('delay').value + ' ms · neue Instanz ' + ($('fresh').checked ? 'ja' : 'nein') +
          ' · Dauerbetrieb ' + ($('cont').checked ? 'ja' : 'nein'));
   L.push('Laufzeit ' + $('sDur').textContent + ' · Neustarts ' + restarts + ' · taub ' + $('sDeaf').textContent +
@@ -525,6 +564,7 @@ function buildReport(){
     done.forEach((t, i) => L.push((i + 1) + '. Pause ' + t.pause + ' s · Mikro ' + t.mic + ' · ' + LABEL[t.result] +
       ' · Soll „' + t.name + '“ · gehört „' + t.text + '“' + (t.latency != null ? ' nach ' + sec(t.latency) : '')));
   }
+  if (window.buzzParser && window.buzzParser.anzahl()) L.push('', ...window.buzzParser.bericht());
   L.push('', 'Mitschrift:');
   lines.forEach(l => L.push(relT(l.t) + '  ' + l.text));
   L.push('', 'Ereignisse (s):');
@@ -550,8 +590,286 @@ $('btnCopy').onclick = async () => {
     box.value = txt; box.style.display = 'block'; box.focus(); box.select();
   }
 };
+window.sprachtest = {startSession, stopSession, setButtons};
 setButtons();
 })();
+</script>
+<script type="module">
+// Parser-Test: schickt Text an die Firebase-Funktion „diktat“ (Claude) und zeigt die Einträge.
+// Liest nur – schreibt nichts in Firestore.
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js';
+import {getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-auth.js';
+import {getFirestore, collection, getDocs} from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js';
+import {getFunctions, httpsCallable} from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-functions.js';
+
+const FC = {apiKey:"AIzaSyCarmtDfnnMwbQJdo2Ikr4jcgckGTkppLY",authDomain:"buzz-1ed32.firebaseapp.com",projectId:"buzz-1ed32",storageBucket:"buzz-1ed32.firebasestorage.app",messagingSenderId:"1063921787528",appId:"1:1063921787528:web:6f3c587aafc824fae7b53d"};
+const app = initializeApp(FC);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const diktat = httpsCallable(getFunctions(app, 'europe-west3'), 'diktat', {timeout: 60000});
+const $ = id => document.getElementById(id);
+
+// US-Dollar je Million Tokens: Eingabe, Cache schreiben, Cache lesen, Ausgabe
+const PREISE = {'claude-haiku-5-5': [0.10, 0.125, 0.01, 0.50], 'claude-sonnet-5-5': [2, 2.5, 0.10, 10]};
+const FARBJAHRE = {'Weiß': [1, 6], 'Gelb': [2, 7], 'Rot': [3, 8], 'Grün': [4, 9], 'Blau': [5, 0]};
+const TYPNAME = {inspektion: 'Durchsicht', windel_rein: 'Windel rein', milben: 'Windel', behandlung: 'Behandlung',
+  fuetterung: 'Fütterung', koenigin: 'Königin', tot: 'Abgang', vereinigt: 'Vereinigt', umbenannt: 'Umbenannt',
+  neues_volk: 'Neues Volk', ableger: 'Ableger', ernte: 'Ernte', notiz: 'Notiz', korrektur: 'Korrektur'};
+
+let uid = null, voelker = [], standorte = [];
+let aktuellesVolk = '', letzte = [], nr = 0, summeUsd = 0, aufrufe = 0, protokoll = [];
+let kette = Promise.resolve();
+
+const zahl = n => String(n).replace('.', ',');
+const usdText = v => (v * 100).toLocaleString('de-DE', {minimumFractionDigits: 3, maximumFractionDigits: 3}) + ' US-ct';
+
+function jahrgang(farbe){
+  const z = FARBJAHRE[farbe];
+  if (!z) return null;
+  const y = new Date().getFullYear();
+  for (let j = y; j > y - 10; j--) if (z.includes(j % 10)) return j;
+  return null;
+}
+
+function preisFuer(modell){
+  const k = Object.keys(PREISE).find(m => String(modell || '').startsWith(m));
+  return PREISE[k || $('pModell').value] || PREISE['claude-haiku-5-5'];
+}
+
+// ---------- Anmeldung und Bestand ----------
+onAuthStateChanged(auth, async u => {
+  if (!u){ uid = null; $('pLogin').hidden = false; $('pBody').hidden = true; window.buzzParser.bereit = false; window.sprachtest && window.sprachtest.setButtons(); return; }
+  uid = u.uid;
+  $('pLogin').hidden = true;
+  await ladeBestand();
+});
+
+$('btnLogin').onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(e => alert('Anmeldung fehlgeschlagen: ' + e.message));
+
+async function ladeBestand(){
+  try {
+    const [sv, ss] = await Promise.all([
+      getDocs(collection(db, 'users', uid, 'voelker')),
+      getDocs(collection(db, 'users', uid, 'standorte'))
+    ]);
+    voelker = sv.docs.map(d => d.data()).filter(v => !v.archiviert && v.name)
+      .map(v => ({name: String(v.name), ort: String(v.ort || '')}));
+    const namen = new Set(ss.docs.map(d => d.data().name || d.id));
+    voelker.forEach(v => { if (v.ort) namen.add(v.ort); });
+    standorte = [...namen].filter(Boolean).sort((a, b) => a.localeCompare(b, 'de'));
+    const sel = $('pStand');
+    sel.innerHTML = '';
+    standorte.forEach(st => {
+      const o = document.createElement('option');
+      o.value = st;
+      o.textContent = st + ' (' + voelker.filter(v => v.ort === st).length + ')';
+      sel.append(o);
+    });
+    let gemerkt = null;
+    try { gemerkt = localStorage.getItem('sprachtest_stand'); } catch (_){}
+    if (gemerkt && standorte.includes(gemerkt)) sel.value = gemerkt;
+    $('pBestand').textContent = voelker.length + ' aktive Völker an ' + standorte.length + ' Ständen geladen.';
+    $('pBody').hidden = false;
+    window.buzzParser.bereit = true;
+    window.sprachtest && window.sprachtest.setButtons();
+  } catch (e){
+    $('pBestand').textContent = 'Bestand konnte nicht geladen werden: ' + e.message;
+    $('pBody').hidden = false;
+  }
+}
+
+$('pStand').onchange = () => { try { localStorage.setItem('sprachtest_stand', $('pStand').value); } catch (_){} };
+
+// ---------- Senden ----------
+function karteAnlegen(text){
+  const k = document.createElement('div');
+  k.className = 'pcall';
+  const i = document.createElement('div');
+  i.className = 'pin';
+  i.textContent = '„' + text + '“';
+  const m = document.createElement('div');
+  m.className = 'pmeta';
+  m.textContent = 'wird zerlegt …';
+  k.append(i, m);
+  $('pOut').prepend(k);
+  return k;
+}
+
+function zeile(karte, cls, text){
+  const d = document.createElement('div');
+  d.className = cls;
+  d.textContent = text;
+  karte.insertBefore(d, karte.querySelector('.pmeta'));
+}
+
+function senden(text){
+  text = String(text || '').trim();
+  if (!text || !uid) return;
+  const karte = karteAnlegen(text);
+  kette = kette.then(() => verarbeite(text, karte)).catch(() => {});
+}
+
+async function verarbeite(text, karte){
+  const modell = $('pModell').value, stand = $('pStand').value;
+  const t0 = performance.now();
+  const eintrag = {text, stand, zeilen: [], klaer: [], meta: ''};
+  protokoll.push(eintrag);
+  try {
+    const r = await diktat({
+      text, stand, voelker, standorte, aktuellesVolk, modell,
+      letzteAktionen: letzte.slice(-6).map(a => ({id: a.id, typ: a.typ, volk: a.volk || ''}))
+    });
+    auswerten(karte, eintrag, r.data || {}, stand, performance.now() - t0);
+  } catch (e){
+    let msg = (e.code ? String(e.code).replace('functions/', '') + ': ' : '') + (e.message || e);
+    if (e.code === 'functions/internal' && /^internal$/i.test(e.message || '')) msg += ' (Ist die Funktion „diktat“ schon deployt?)';
+    zeile(karte, 'pk', '✗ ' + msg);
+    karte.querySelector('.pmeta').textContent = '';
+    eintrag.klaer.push('FEHLER ' + msg);
+  }
+  window.sprachtest && window.sprachtest.setButtons();
+}
+
+function auswerten(karte, eintrag, d, stand, ms){
+  const e = d.ergebnis || {aktionen: [], klaerung: ['Keine verwertbare Antwort vom Parser'], aktuellesVolk};
+  const namen = new Set(voelker.map(v => v.name));
+  const hier = voelker.filter(v => v.ort === stand);
+  const klaer = [...(e.klaerung || [])];
+  (e.aktionen || []).forEach(a => {
+    a.id = 'a' + (++nr);
+    const z = beschreibe(a, namen, hier, klaer);
+    if (a.typ === 'korrektur'){
+      const ziel = letzte.find(x => x.id === a.bezug);
+      if (ziel && a.ziel) ziel.volk = a.ziel;
+    } else letzte.push(a);
+    zeile(karte, 'pa', z);
+    eintrag.zeilen.push(z);
+  });
+  if (!(e.aktionen || []).length && !klaer.length){ zeile(karte, 'pa', '(nichts erkannt)'); eintrag.zeilen.push('(nichts erkannt)'); }
+  klaer.forEach(k => { zeile(karte, 'pk', '⚠ ' + k); eintrag.klaer.push(k); });
+  aktuellesVolk = typeof e.aktuellesVolk === 'string' ? e.aktuellesVolk : aktuellesVolk;
+  $('pAnker').textContent = 'Aktuelles Volk: ' + (aktuellesVolk || '–');
+
+  const u = d.usage || {}, p = preisFuer(d.modell);
+  const usd = ((u.input_tokens || 0) * p[0] + (u.cache_creation_input_tokens || 0) * p[1] +
+               (u.cache_read_input_tokens || 0) * p[2] + (u.output_tokens || 0) * p[3]) / 1e6;
+  summeUsd += usd; aufrufe++;
+  const rein = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0);
+  const name = /sonnet/.test(d.modell || '') ? 'Sonnet' : /haiku/.test(d.modell || '') ? 'Haiku' : (d.modell || '?');
+  eintrag.meta = name + ' · ' + zahl((ms / 1000).toFixed(1)) + ' s · ' + rein + ' Tokens rein (' + (u.cache_read_input_tokens || 0) +
+    ' aus Cache) · ' + (u.output_tokens || 0) + ' raus · ' + usdText(usd);
+  karte.querySelector('.pmeta').textContent = eintrag.meta;
+  $('pKosten').textContent = aufrufe + ' Aufrufe · zusammen ' + usdText(summeUsd) + ' · im Schnitt ' + usdText(summeUsd / aufrufe) +
+    ' · hochgerechnet auf 5.000 Aufrufe im Jahr: ' + (summeUsd / aufrufe * 5000).toLocaleString('de-DE', {maximumFractionDigits: 2}) + ' $';
+}
+
+// Macht aus einer Aktion eine lesbare Zeile und wendet die festen Regeln an (die rechnet nicht Claude).
+function beschreibe(a, namen, hier, klaer){
+  const wer = a.ganzerStand ? 'Ganzer Stand (' + hier.length + ' Völker)' : (a.volk || '');
+  const t = [];
+  const gibts = n => { if (n && !namen.has(n)) klaer.push('„' + n + '“ gibt es nicht im Bestand'); };
+  if (!['neues_volk', 'ernte', 'korrektur'].includes(a.typ) && !a.ganzerStand){
+    if (!a.volk) klaer.push((TYPNAME[a.typ] || a.typ) + ' ohne Volk');
+    else gibts(a.volk);
+  }
+  switch (a.typ){
+    case 'inspektion': {
+      if (a.zellen){
+        const z = {keine: 'keine Weiselzellen', offen: 'Weiselzellen (Stift nicht angesagt)', unbestiftet: 'unbestiftete Zellen',
+                   bestiftet: 'bestiftete Zellen', verdeckelt: 'verdeckelte Zellen'}[a.zellen] || a.zellen;
+        let f = '';
+        if (a.gebrochen === 'ja') f = ' → gebrochen';
+        else if (a.gebrochen === 'nein') f = ' → stehen gelassen';
+        else if (a.zellen === 'bestiftet') f = ' → gebrochen (automatisch)';
+        else if (a.zellen === 'unbestiftet') f = ' → stehen gelassen (Standard)';
+        else if (a.zellen === 'verdeckelt') klaer.push((a.volk || '?') + ': verdeckelte Zellen – gebrochen oder stehen gelassen?');
+        t.push(z + f);
+      }
+      if (a.koenigin) t.push('Königin ' + (a.koenigin === 'ja' ? 'gesehen' : 'nicht gesehen'));
+      if (a.stifte) t.push('Stifte ' + a.stifte);
+      if (a.drohne) t.push('Drohnenbrut ' + (a.drohne === 'bestiftelt' ? 'bestiftet' : a.drohne));
+      if (a.futter) t.push('Futter ' + ({minus: 'wenig', 'null': 'mittel', plus: 'viel'}[a.futter] || a.futter));
+      if (a.honigraum) t.push('Honigraum ' + (a.honigraum === 'plus' ? 'drauf' : 'runter'));
+      if (a.brutraum) t.push('Brutraum ' + (a.brutraum === 'plus' ? 'drauf' : 'runter'));
+      if (a.drohnenrahmen) t.push('Drohnenrahmen ' + (a.drohnenrahmen === 'plus' ? 'rein' : 'raus'));
+      if (a.bienen) t.push('Bienen ' + a.bienen);
+      break;
+    }
+    case 'windel_rein': break;
+    case 'milben': t.push((a.milben != null ? a.milben : '?') + ' Milben (Tage und Milben/Tag rechnet Buzz)'); break;
+    case 'behandlung':
+      if (a.mittel) t.push(a.mittel); else klaer.push((wer || '?') + ': Behandlungsmittel unklar');
+      break;
+    case 'fuetterung':
+      if (a.menge != null) t.push(zahl(a.menge) + ' Liter' + (a.ganzerStand ? ' je Volk' : ''));
+      else klaer.push((wer || '?') + ': Futtermenge fehlt');
+      if (a.art) t.push(a.art);
+      break;
+    case 'koenigin': {
+      const j = jahrgang(a.farbe);
+      t.push((a.neueKoenigin ? 'neue Königin' : 'gezeichnet') + (a.farbe ? ', ' + a.farbe + (j ? ' → Jahrgang ' + j : '') : ''));
+      if (!a.farbe) klaer.push((wer || '?') + ': Farbe fehlt');
+      break;
+    }
+    case 'tot':
+      t.push('Ursache ' + (a.grund === 'verhungert' ? 'verhungert' : a.grund === 'drohnenbruetig' ? 'drohnenbrütig' : 'Varroa (Standard)'));
+      break;
+    case 'vereinigt':
+      gibts(a.ziel);
+      t.push('zu ' + (a.ziel || '?') + ' (' + (a.volk || '?') + ' wird archiviert, kein Verlust)');
+      break;
+    case 'umbenannt':
+      t.push('in ' + (a.ziel || '?'));
+      if (a.ziel && namen.has(a.ziel)) klaer.push('„' + a.ziel + '“ gibt es schon');
+      break;
+    case 'neues_volk':
+      t.push(a.ziel || '?');
+      if (a.ziel && namen.has(a.ziel)) klaer.push('„' + a.ziel + '“ gibt es schon');
+      break;
+    case 'ableger': t.push('Notiz beim Volk'); break;
+    case 'ernte':
+      t.push((a.stand || '?') + ', ' + (a.eimer != null ? a.eimer : '?') + ' Eimer');
+      if (a.stand && !standorte.includes(a.stand)) klaer.push('Stand „' + a.stand + '“ unbekannt');
+      break;
+    case 'korrektur': {
+      const z = letzte.find(x => x.id === a.bezug);
+      t.push(z ? ((TYPNAME[z.typ] || z.typ) + ' ' + (z.volk || '?') + ' → gehört zu ' + (a.ziel || '?')) : 'Bezug „' + (a.bezug || '') + '“ nicht gefunden');
+      gibts(a.ziel);
+      break;
+    }
+  }
+  if (a.notiz) t.push('„' + a.notiz + '“');
+  const kopf = ['korrektur', 'ernte', 'neues_volk'].includes(a.typ) ? '' : (wer || '?') + ' · ';
+  const typ = a.typ === 'inspektion' ? '' : (TYPNAME[a.typ] || a.typ) + (t.length ? ': ' : '');
+  return kopf + typ + t.join(', ');
+}
+
+// ---------- Bedienung ----------
+$('pSend').onclick = () => { senden($('pText').value); $('pText').value = ''; };
+$('pText').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); $('pSend').click(); } });
+$('btnParserDiktat').onclick = () => { $('promptBox').style.display = 'none'; window.sprachtest.startSession('parser'); };
+$('pReset').onclick = () => {
+  aktuellesVolk = ''; letzte = []; nr = 0; summeUsd = 0; aufrufe = 0; protokoll = [];
+  $('pOut').innerHTML = ''; $('pKosten').textContent = ''; $('pAnker').textContent = 'Aktuelles Volk: –';
+  window.sprachtest.setButtons();
+};
+
+window.buzzParser = Object.assign(window.buzzParser || {}, {
+  bereit: false,
+  senden,
+  anzahl: () => protokoll.length,
+  bericht: () => {
+    const L = ['Parser-Test (' + $('pModell').selectedOptions[0].textContent + ', Stand ' + $('pStand').value + '):'];
+    protokoll.forEach((p, i) => {
+      L.push((i + 1) + '. „' + p.text + '“');
+      p.zeilen.forEach(z => L.push('   → ' + z));
+      p.klaer.forEach(k => L.push('   ⚠ ' + k));
+      if (p.meta) L.push('   ' + p.meta);
+    });
+    if (aufrufe) L.push($('pKosten').textContent);
+    return L;
+  }
+});
 </script>
 </body>
 </html>

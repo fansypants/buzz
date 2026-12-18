@@ -1,0 +1,219 @@
+// Buzz – Sprachdiktat: zerlegt einen diktierten Abschnitt über die Claude-API in Einträge.
+// Der API-Schlüssel liegt als Secret ANTHROPIC_API_KEY in Firebase, nie im Browser.
+// Die Funktion schreibt nichts in Firestore, sie liefert nur Vorschläge zurück.
+
+const {onCall, HttpsError} = require('firebase-functions/v2/https');
+const {defineSecret} = require('firebase-functions/params');
+const logger = require('firebase-functions/logger');
+
+const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
+
+// Nur diese Konten dürfen die Funktion nutzen (sonst könnte jeder mit Google-Login dein Guthaben verbrauchen).
+const ERLAUBT = ['iMcAzCfRvFc1MX4UzMpNiyq1kKu2'];
+
+const MODELLE = ['claude-haiku-5-5', 'claude-sonnet-5-5'];
+const STANDARD_MODELL = 'claude-haiku-5-5';
+
+// Werte wie in index.html (Auswahllisten), damit sich die Einträge 1:1 übernehmen lassen.
+const MITTEL = ['Oxalsäure (Verdampfung)', 'Oxalsäure (Träufelbehandlung)', 'Oxalsäure (Sprühen)',
+  'Ameisensäure (Kurzzeitbehandlung)', 'Ameisensäure (Langzeitbehandlung)', 'Milchsäure',
+  'Teilen & Behandeln', 'Apiguard', 'Thymovar', 'Andere'];
+const FUTTER = ['Weizenstärkesirup', 'Zuckerrübensirup', 'Zuckerlösung (1:1)', 'Zuckerlösung (2:1)',
+  'Futterteig', 'Futterwabe', 'Invertzucker', 'Andere'];
+const TYPEN = ['inspektion', 'windel_rein', 'milben', 'behandlung', 'fuetterung', 'koenigin', 'tot',
+  'vereinigt', 'umbenannt', 'neues_volk', 'ableger', 'ernte', 'notiz', 'korrektur'];
+
+const jaNein = {type: 'string', enum: ['ja', 'nein']};
+const plusMinus = {type: 'string', enum: ['plus', 'minus']};
+
+const TOOL = {
+  name: 'eintraege',
+  description: 'Die Einträge, die aus dem Diktatabschnitt hervorgehen.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      aktionen: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            typ: {type: 'string', enum: TYPEN},
+            volk: {type: 'string', description: 'Exakter Volksname aus der Liste. Leer bei ganzem Stand, Ernte oder wenn unklar.'},
+            ziel: {type: 'string', description: 'vereinigt: Volk, das weiterlebt. umbenannt/neues_volk: neuer Name in Kürzelschreibweise. korrektur: richtiges Volk.'},
+            ganzerStand: {type: 'boolean'},
+            zellen: {type: 'string', enum: ['keine', 'offen', 'unbestiftet', 'bestiftet', 'verdeckelt']},
+            gebrochen: jaNein,
+            koenigin: jaNein,
+            stifte: jaNein,
+            drohne: {type: 'string', enum: ['bestiftelt', 'verdeckelt', 'geschnitten']},
+            futter: {type: 'string', enum: ['minus', 'null', 'plus'], description: 'Futtervorrat: wenig/mittel/viel'},
+            honigraum: plusMinus,
+            brutraum: plusMinus,
+            drohnenrahmen: plusMinus,
+            bienen: {type: 'string', description: 'Römisch = Wabengassen, arabisch = geschätzte Bienen'},
+            milben: {type: 'number'},
+            mittel: {type: 'string', enum: MITTEL},
+            menge: {type: 'number', description: 'Liter je Volk'},
+            art: {type: 'string', enum: FUTTER},
+            farbe: {type: 'string', enum: ['Weiß', 'Gelb', 'Rot', 'Grün', 'Blau']},
+            neueKoenigin: {type: 'boolean'},
+            grund: {type: 'string', enum: ['verhungert', 'drohnenbruetig']},
+            stand: {type: 'string'},
+            eimer: {type: 'number'},
+            bezug: {type: 'string', description: 'korrektur: id der betroffenen Aktion aus dem Kontext'},
+            notiz: {type: 'string'}
+          },
+          required: ['typ']
+        }
+      },
+      klaerung: {type: 'array', items: {type: 'string'}, description: 'Was unklar ist und nachgefragt werden muss. Kurz.'},
+      aktuellesVolk: {type: 'string', description: 'Volk, bei dem das Diktat am Ende steht. Leer, wenn keins.'}
+    },
+    required: ['aktionen', 'klaerung', 'aktuellesVolk']
+  }
+};
+
+const SYSTEM = `Du zerlegst diktierte Notizen eines Imkers vom Bienenstand in Einträge für seine App „Buzz“. Antworte immer mit genau einem Aufruf des Werkzeugs „eintraege“.
+
+Der Text kommt aus einer Spracherkennung: ohne Satzzeichen, oft verhört. Jeder Aufruf bringt einen kurzen Abschnitt. Das aktuelle Volk und die letzten Aktionen stehen im Kontext.
+
+## Volksnamen
+- Völker heißen nach Himmelsrichtungen plus Nummer, z. B. „SO 3“, gesprochen „Südost drei“. S = Süd, N = Nord, O = Ost, W = West. Erste Richtung = wohin das Flugloch zeigt, zweite = von wo die Reihe gezählt wird.
+- Die Reihenfolge zählt: „Nordost“ = NO, „Ost-Nord“ = ON, „West-Süd“ = WS, „Südwest“ = SW. NO und ON sind verschiedene Völker.
+- Suffix „b“ = Brutling: „Südost eins b“ = „SO 1b“.
+- Manche Völker haben Fantasienamen. Wähle Namen nur aus der Liste, in exakter Schreibweise. Bevorzuge Völker am aktuellen Stand.
+- Die Erkennung verhört sich („Sex“ = sechs, „zwo“ = zwei). Ordne großzügig zu, aber nur, wenn genau ein Volk passt.
+- Passen zwei Völker (z. B. „Nordost Nord drei“, und am Stand stehen NO 3 und ON 3) oder keins: Volk leer lassen, Klärung anlegen. Nie raten.
+
+## Anker
+- Ein genannter Volksname gilt, bis der nächste fällt. Ein Abschnitt ohne Namen gehört zum aktuellen Volk aus dem Kontext.
+- Gib in „aktuellesVolk“ das Volk zurück, bei dem das Diktat am Ende steht.
+- Ist kein Volk bekannt und keins genannt: Klärung.
+
+## Grundregeln
+- Nur eintragen, was gesagt wurde. Nicht Gesagtes weglassen, nie als „nein“ ergänzen.
+- Imkerlich Relevantes, das in kein Feld passt, kommt kurz als „notiz“ zum Volk.
+- Füllwörter, Selbstgespräche, Fluchen, Zählen vor sich hin: ignorieren.
+- Pro Volk und Typ eine Aktion; alles dazu aus dem Abschnitt zusammenfassen.
+
+## Typen
+inspektion – Kippkontrolle und Durchsicht. Nur Gesagtes setzen:
+- zellen (Weisel-/Schwarmzellen): „keine Zellen“, „nichts“, „nix“, „sauber“ = keine. „Näpfchen“, „leer“, „unbestiftet“ = unbestiftet. „mit Ei“, „bestiftet“, „Stift drin“ = bestiftet. „verdeckelt“ = verdeckelt. Nur „hat Zellen“ = offen.
+- gebrochen: nur wenn gesagt. „gebrochen“, „ausgebrochen“ = ja. „stehen lassen“ = nein.
+- koenigin (Königin gesehen), stifte (Stifte/Eier gesehen): ja/nein.
+- drohne (Drohnenrahmen): bestiftelt/verdeckelt/geschnitten.
+- futter (Futtervorrat): wenig = minus, mittel = null, viel = plus.
+- honigraum, brutraum, drohnenrahmen: „drauf“, „rein“, „gegeben“ = plus. „runter“, „raus“ = minus.
+- bienen: „acht Gassen“ = „VIII“; geschätzte Bienen arabisch („12000“).
+windel_rein – Windel bzw. Schublade eingeschoben.
+milben – Windelergebnis: milben = gezählte Zahl.
+behandlung – Varroabehandlung. mittel aus der Liste („Ameisensäure Kurzzeit“ = „Ameisensäure (Kurzzeitbehandlung)“). Ist die Art nicht eindeutig, mittel weglassen und das Gesagte in notiz. „Flugling behandelt“ = behandlung mit notiz „Flugling behandelt“.
+fuetterung – menge in Litern je Volk. art nur, wenn gesagt.
+koenigin – farbe. neueKoenigin = true bei „neue Königin“, „umgeweiselt“; false bei nur „gezeichnet“.
+tot – Volk tot oder eingegangen. grund nur bei „verhungert“ oder „drohnenbrütig“, sonst weglassen.
+vereinigt – „X zu Y vereinigt“ („nach“ und „mit“ bedeuten dasselbe): volk = X (wird aufgelöst), ziel = Y (lebt weiter).
+umbenannt – nur mit dem Wort „umbenannt“: volk = alter Name, ziel = neuer Name in Kürzelschreibweise („NW 3“).
+neues_volk – „neues Volk Nordost fünf“: ziel = „NO 5“, volk leer.
+ableger – „Ableger gemacht“ beim Volk.
+ernte – „Ernte <Stand>, 6 Eimer“: stand aus der Standliste, eimer = Zahl, kein Volk.
+notiz – sonstige relevante Beobachtung.
+korrektur – „nee, nicht X, sondern Y“: bezug = id der betroffenen Aktion aus dem Kontext, ziel = richtiges Volk.
+
+## Ganzer Stand
+„ganzer Stand“, „alle“: ganzerStand = true, volk leer. Mengen gelten je Volk („ganzer Stand, 5 Liter“ = 5 Liter je Volk).
+
+## Beispiele (Völker am Stand: SO 1, SO 1b, SO 3, SO 4, NO 3, ON 3)
+„südost drei nix südost vier hat zellen bestiftet gebrochen“
+→ aktionen: [{typ: inspektion, volk: SO 3, zellen: keine}, {typ: inspektion, volk: SO 4, zellen: bestiftet, gebrochen: ja}], aktuellesVolk: SO 4
+Kontext SO 4: „königin gesehen stifte ja honigraum drauf“
+→ [{typ: inspektion, volk: SO 4, koenigin: ja, stifte: ja, honigraum: plus}], aktuellesVolk: SO 4
+„ganzer stand ameisensäure kurzzeit“
+→ [{typ: behandlung, ganzerStand: true, mittel: Ameisensäure (Kurzzeitbehandlung)}]
+Kontext letzte Aktion a7 = inspektion SO 3: „nee nicht südost drei sondern vier“
+→ [{typ: korrektur, bezug: a7, ziel: SO 4}], aktuellesVolk: SO 4
+„südost eins mit südost eins b vereinigt“
+→ [{typ: vereinigt, volk: SO 1, ziel: SO 1b}], aktuellesVolk: SO 1b
+„nordost nord drei verdeckelte zellen“
+→ aktionen: [], klaerung: [„Nordost Nord drei“: NO 3 oder ON 3?], aktuellesVolk: leer`;
+
+function kurz(s, n) { return String(s == null ? '' : s).slice(0, n); }
+
+function bestandsText(stand, voelker, standorte) {
+  const proStand = {};
+  voelker.forEach(v => { (proStand[v.ort] = proStand[v.ort] || []).push(v.name); });
+  const hier = proStand[stand] || [];
+  const andere = Object.keys(proStand).filter(o => o !== stand).sort()
+    .map(o => o + ': ' + proStand[o].join(', '));
+  return '## Bestand\n' +
+    'Aktueller Stand: ' + (stand || 'unbekannt') + '\n' +
+    'Völker am aktuellen Stand: ' + (hier.length ? hier.join(', ') : 'keine') + '\n' +
+    'Völker an anderen Ständen:\n' + (andere.length ? andere.join('\n') : 'keine') + '\n' +
+    'Alle Stände: ' + standorte.join(', ');
+}
+
+exports.diktat = onCall({
+  region: 'europe-west3',
+  secrets: [ANTHROPIC_API_KEY],
+  timeoutSeconds: 60,
+  memory: '256MiB',
+  maxInstances: 2
+}, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Nicht angemeldet.');
+  if (!ERLAUBT.includes(req.auth.uid)) throw new HttpsError('permission-denied', 'Dieses Konto ist nicht freigeschaltet.');
+
+  const d = req.data || {};
+  const text = kurz(d.text, 2000).trim();
+  if (!text) throw new HttpsError('invalid-argument', 'Kein Text.');
+  const modell = MODELLE.includes(d.modell) ? d.modell : STANDARD_MODELL;
+  const stand = kurz(d.stand, 100);
+  const voelker = (Array.isArray(d.voelker) ? d.voelker : []).slice(0, 600)
+    .map(v => ({name: kurz(v && v.name, 40), ort: kurz(v && v.ort, 100)})).filter(v => v.name);
+  const standorte = (Array.isArray(d.standorte) ? d.standorte : []).slice(0, 100).map(s => kurz(s, 100));
+  const letzte = (Array.isArray(d.letzteAktionen) ? d.letzteAktionen : []).slice(-6)
+    .map(a => kurz(a && a.id, 10) + ' = ' + kurz(a && a.typ, 20) + ' ' + kurz(a && a.volk, 40)).join('; ');
+
+  const kontext = 'Aktuelles Volk: ' + (kurz(d.aktuellesVolk, 40) || 'keins') + '\n' +
+    'Letzte Aktionen: ' + (letzte || 'keine') + '\n' +
+    'Diktat: „' + text + '“';
+
+  const body = {
+    model: modell,
+    max_tokens: 1500,
+    system: [
+      {type: 'text', text: SYSTEM},
+      // Bestand ändert sich während einer Sitzung nicht: zwischenspeichern.
+      {type: 'text', text: bestandsText(stand, voelker, standorte), cache_control: {type: 'ephemeral'}}
+    ],
+    tools: [TOOL],
+    tool_choice: {type: 'tool', name: 'eintraege'},
+    messages: [{role: 'user', content: kontext}]
+  };
+
+  const key = ANTHROPIC_API_KEY.value();
+  if (!key) throw new HttpsError('failed-precondition', 'Secret ANTHROPIC_API_KEY fehlt.');
+  const t0 = Date.now();
+  let res;
+  try {
+    res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        'content-type': 'application/json'
+      },
+      body: JSON.stringify(body)
+    });
+  } catch (e) {
+    logger.error('Claude-API nicht erreichbar', e);
+    throw new HttpsError('unavailable', 'Claude-API nicht erreichbar.');
+  }
+  if (!res.ok) {
+    const fehler = await res.text();
+    logger.error('Claude-API Fehler', res.status, fehler.slice(0, 500));
+    throw new HttpsError('internal', 'Claude-API meldet ' + res.status + ': ' + fehler.slice(0, 200));
+  }
+  const j = await res.json();
+  const tu = (j.content || []).find(c => c.type === 'tool_use');
+  logger.info('diktat', {modell: j.model, usage: j.usage, ms: Date.now() - t0});
+  return {ergebnis: tu ? tu.input : null, usage: j.usage || {}, modell: j.model || modell, ms: Date.now() - t0};
+});
