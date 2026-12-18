@@ -654,7 +654,7 @@ async function ladeBestand(){
       getDocs(collection(db, 'users', uid, 'standorte'))
     ]);
     voelker = sv.docs.map(d => d.data()).filter(v => !v.archiviert && v.name)
-      .map(v => ({name: String(v.name), ort: String(v.ort || '')}));
+      .map(v => ({name: String(v.name), ort: String(v.ort || ''), farbe: v.koeniginFarbe || ''}));
     const namen = new Set(ss.docs.map(d => d.data().name || d.id));
     voelker.forEach(v => { if (v.ort) namen.add(v.ort); });
     standorte = [...namen].filter(Boolean).sort((a, b) => a.localeCompare(b, 'de'));
@@ -799,7 +799,11 @@ function beschreibe(a, namen, hier, klaer){
         else if (a.zellen === 'verdeckelt') klaer.push((a.volk || '?') + ': verdeckelte Zellen – gebrochen oder stehen gelassen?');
         t.push(z + f);
       }
-      if (a.koenigin) t.push('Königin ' + (a.koenigin === 'ja' ? 'gesehen' : 'nicht gesehen'));
+      if (a.koenigin) t.push('Königin ' + (a.koenigin === 'ja' ? 'gesehen' : 'nicht gesehen') + (a.farbe ? ' (' + a.farbe + ')' : ''));
+      if (a.farbe && a.volk){
+        const v = hier.find(x => x.name === a.volk);
+        if (v && v.farbe && v.farbe !== a.farbe) klaer.push(a.volk + ': Königin ' + a.farbe + ' gesehen, eingetragen ist ' + v.farbe + ' – gewechselt?');
+      }
       if (a.stifte) t.push('Stifte ' + a.stifte);
       if (a.drohne) t.push('Drohnenbrut ' + (a.drohne === 'bestiftelt' ? 'bestiftet' : a.drohne));
       if (a.futter) t.push('Futter ' + ({minus: 'wenig', 'null': 'mittel', plus: 'viel'}[a.futter] || a.futter));
