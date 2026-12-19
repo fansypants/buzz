@@ -173,9 +173,22 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 .filter-chip { font-size:13px; padding:5px 12px; border-radius:20px; border:1px solid var(--border); background:var(--bg2); cursor:pointer; font-family:inherit; color:var(--text2); font-weight:500; }
 .filter-chip.active { background:var(--green); color:white; border-color:var(--green); }
 #print-area { display:none; }
+.kal-knoepfe { display:flex; gap:8px; margin-bottom:12px; } .kal-knoepfe .btn-primary { flex:1; }
+.kal-hilfe { font-size:13px; line-height:1.5; color:var(--text2); background:var(--bg); border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px 12px; margin-bottom:6px; }
+.kal-hilfe strong { color:var(--text); }
+.bb-abschnitt { margin:6px 0 22px; }
+.bb-kopf { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
+.bb-titel { font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--text2); font-weight:600; }
+.bb-leer { font-size:13.5px; color:var(--text2); font-style:italic; padding:6px 0; line-height:1.45; }
+.bb-hinweis { font-size:13px; line-height:1.45; background:var(--stat-amber-bg); border:1px solid var(--border); border-radius:var(--radius-sm); padding:8px 12px; margin-bottom:10px; }
+.bb-bezug { display:block; width:100%; text-align:left; font:inherit; color:var(--text); background:none; border:none; border-bottom:1px solid var(--border); padding:9px 0; cursor:pointer; }
+.bb-bezug small, .bb-z small { display:block; color:var(--text2); font-size:12.5px; margin-top:2px; }
+.bb-z { padding:8px 0; border-bottom:1px solid var(--border); font-size:14px; line-height:1.4; }
+.bb-z .bb-fehlt { color:var(--red); }
+@page quer { size:A4 landscape; margin:12mm 12mm; }
 @media print {
   body { background:#fff !important; color:#000 !important; }
-  .app, .fab, .overlay, .sheet, .modal-overlay, #sync-bar, #sync-indicator { display:none !important; }
+  .app, .fab, .overlay, .sheet, .modal-overlay, #sync-bar, #sync-indicator, #view-bestandsbuch, #dl-btn { display:none !important; }
   #print-area { display:block !important; padding:0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; }
   @page { margin:16mm 14mm; }
   .pr-h1 { font-size:19pt; font-weight:700; letter-spacing:-0.01em; margin-bottom:2mm; }
@@ -192,6 +205,13 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
   .pr-note { margin-top:1mm; height:5mm; border-bottom:0.4pt dotted #bbb; }
   .pr-empty { font-size:10pt; color:#666; font-style:italic; }
   .pr-foot { margin-top:9mm; font-size:8.5pt; color:#666; border-top:0.4pt solid #ccc; padding-top:2mm; }
+  #print-area.quer { page:quer; }
+  .pr-bb { width:100%; border-collapse:collapse; font-size:8.5pt; line-height:1.3; }
+  .pr-bb th { text-align:left; vertical-align:bottom; font-weight:700; border-bottom:1pt solid #000; padding:1.5mm 1.5mm; }
+  .pr-bb td { vertical-align:top; border-bottom:0.4pt solid #bbb; padding:1.5mm 1.5mm; }
+  .pr-bb tr { break-inside:avoid; }
+  .pr-bb thead { display:table-header-group; }
+  .pr-bb .pr-fehlt { font-weight:700; }
 }
 .overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:200; }
 .overlay.open { display:block; }
@@ -288,6 +308,14 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 .dk-start svg { width:15px; height:15px; }
 .detail-ernte { font-size:13px; color:var(--text2); margin:-4px 2px 10px; }
 .detail-ernte:empty { display:none; }
+.detail-gps { font-size:13px; color:var(--text2); margin:-6px 2px 10px; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.detail-gps button { font:inherit; font-size:13px; color:var(--green-dark); background:none; border:none; padding:0; text-decoration:underline; cursor:pointer; }
+.gps-banner { background:var(--green-light); border:1px solid var(--border); border-radius:var(--radius); padding:12px 14px; margin-bottom:14px; }
+.gps-banner[hidden] { display:none; }
+.gps-banner .gb-kopf { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; font-size:15px; }
+.gps-banner .gb-zu { font:inherit; font-size:18px; line-height:1; background:none; border:none; color:var(--text2); padding:0 2px; cursor:pointer; }
+.gps-banner .gb-knoepfe { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+.gps-banner .btn-primary { flex:1; font-size:17px; padding:12px 16px; }
 .diktat { position:fixed; inset:0; z-index:2000; background:var(--bg); display:none; flex-direction:column; padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 14px); }
 .diktat.open { display:flex; }
 .dk-kopf { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding-bottom:10px; border-bottom:1px solid var(--border); }
@@ -295,9 +323,10 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 .dk-stand { font-size:14px; color:var(--text2); }
 .dk-status { display:flex; align-items:center; gap:8px; font-weight:600; font-size:15px; white-space:nowrap; }
 .dk-dot { width:14px; height:14px; border-radius:50%; background:var(--text2); flex:none; }
-.dk-dot.an { background:#3E8A4F; } .dk-dot.aus { background:var(--red); } .dk-dot.spricht { background:var(--green); }
+.dk-dot.an { background:#3E8A4F; } .dk-dot.wartet { background:#D9A21B; } .dk-dot.aus { background:var(--red); } .dk-dot.spricht { background:var(--green); }
 .dk-anker { font-size:30px; font-weight:700; margin:12px 0 2px; font-variant-numeric:tabular-nums; }
 .dk-live { min-height:22px; color:var(--text2); font-style:italic; font-size:15px; }
+.dk-live.wartet { opacity:.45; text-decoration:line-through; }
 .dk-fragen { margin-top:8px; }
 .dk-frage { display:flex; gap:8px; align-items:flex-start; justify-content:space-between; background:var(--green-light); border-radius:var(--radius-sm); padding:8px 10px; margin-bottom:6px; font-size:15px; }
 .dk-liste { flex:1; overflow-y:auto; margin-top:8px; }
@@ -306,11 +335,14 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 .dk-z { font-size:15px; padding:2px 0; display:flex; gap:8px; justify-content:space-between; align-items:flex-start; }
 .dk-z.frage { color:var(--orange); } .dk-z.fehler { color:var(--red); } .dk-z.leer { color:var(--text2); font-size:13px; }
 .dk-z.weg { text-decoration:line-through; color:var(--text2); }
+.dk-z.antwort { color:#2F5E7A; }
 .dk-z button, .dk-frage button { flex:none; }
 .dk-fuss { display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:10px; border-top:1px solid var(--border); }
 .dk-opt { display:flex; align-items:center; gap:6px; font-size:14px; color:var(--text2); }
+.dk-optionen { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.dk-stimme { font:inherit; font-size:14px; color:var(--text); background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius-sm); padding:6px 8px; max-width:100%; }
 .dk-ende { font:inherit; font-weight:600; padding:12px 20px; border-radius:var(--radius-sm); border:1px solid var(--red); color:var(--red); background:var(--bg2); }
-.dk-sperre { position:absolute; inset:0; display:flex; align-items:flex-end; justify-content:center; padding-bottom:calc(env(safe-area-inset-bottom) + 78px); }
+.dk-sperre { position:absolute; inset:0; display:flex; align-items:flex-end; justify-content:center; padding-bottom:calc(env(safe-area-inset-bottom) + 132px); }
 .dk-sperre[hidden] { display:none; }
 .dk-entsperren { font:inherit; font-size:14px; padding:12px 18px; border-radius:999px; border:1px solid var(--border); background:var(--bg2); color:var(--text); box-shadow:0 2px 8px rgba(0,0,0,.12); user-select:none; -webkit-user-select:none; touch-action:none; }
 .dk-entsperren.drueckt { background:var(--green-light); }
@@ -330,12 +362,49 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
   <img id="user-avatar" src="" alt="" onclick="toggleUserMenu()">
   <span id="user-name-short"></span>
   <button id="ausw-btn" style="font-size:12px;color:var(--text2);background:none;border:none;cursor:pointer;font-family:inherit;padding:2px 6px;display:none;" onclick="openAuswertung()">📊 Auswertung</button>
+  <button id="bb-btn" style="font-size:12px;color:var(--text2);background:none;border:none;cursor:pointer;font-family:inherit;padding:2px 6px;display:none;" onclick="openBestandsbuch()">💊 Bestandsbuch</button>
   <button id="logout-btn" onclick="doSignOut()">Abmelden</button>
 </div>
 <div id="loading"><div class="bee-anim">🐝</div><p id="lmsg">Daten werden geladen…</p><p id="lhint" style="font-size:12px;color:#aaa;display:none;">Prüfe die Firestore-Regeln</p></div>
 <div id="sync-bar"></div>
 <div id="sync-indicator"><div class="sync-dot" id="sync-dot"></div><span id="sync-label">Verbunden</span></div>
 <div class="app" style="display:none;">
+<div id="view-bestandsbuch" style="display:none;position:fixed;inset:0;z-index:500;background:var(--bg);overflow-y:auto;">
+  <div class="header" style="position:sticky;top:0;z-index:2;">
+    <div class="header-top">
+      <button class="bc-link" onclick="closeBestandsbuch()">‹ Zurück</button>
+    </div>
+    <div style="padding:2px 0 10px;"><span class="section-title">💊 Bestandsbuch</span></div>
+  </div>
+  <div id="bb-content" style="padding:0 16px 60px;"></div>
+</div>
+<div class="modal-overlay" id="modal-kalender">
+  <div class="modal">
+    <div class="modal-title">📅 Aufgaben im Kalender</div>
+    <div class="modal-subtitle">Abonniere diesen Link einmal im Google-Kalender. Danach stehen alle offenen Aufgaben mit Datum dort, neue kommen von selbst dazu. Google gleicht alle paar Stunden ab.</div>
+    <div class="form-row"><label class="form-label">Dein geheimer Kalender-Link</label><input class="form-input" id="kal-link" readonly onclick="this.select()" value="wird geladen …"></div>
+    <div class="kal-knoepfe"><button class="btn-primary" id="kal-kopieren" onclick="kalKopieren()">Link kopieren</button></div>
+    <div class="kal-hilfe"><strong>So geht's (am Computer):</strong> calendar.google.com → links bei „Weitere Kalender“ auf + → „Per URL“ → Link einfügen → „Kalender hinzufügen“.<br><strong>Erinnerung:</strong> In den Einstellungen des neuen Kalenders unter „Benachrichtigungen für ganztägige Termine“ z. B. „1 Tag vorher, 18:00“ eintragen. Erinnerungen aus abonnierten Kalendern übernimmt Google sonst nicht.<br>Überfällige Aufgaben stehen immer am heutigen Tag. Wer den Link hat, sieht deine Aufgaben – nicht weitergeben.</div>
+    <div class="modal-actions"><button class="btn-sm" style="margin-right:auto;" onclick="kalNeu()">Neuen Link erzeugen</button><button class="btn-sm" onclick="closeModal('modal-kalender');exportICS()">Einmalig als Datei</button><button class="btn-sm" onclick="closeModal('modal-kalender')">Schließen</button></div>
+  </div>
+</div>
+<div class="modal-overlay" id="modal-bezug" style="z-index:600;">
+  <div class="modal">
+    <div class="modal-title" id="bezug-titel">Gekauftes Mittel</div>
+    <div class="modal-subtitle">Einmal beim Kauf eintragen. Buzz ordnet es den Behandlungen ab dem Kaufdatum zu.</div>
+    <div class="row2"><div class="form-row"><label class="form-label">Wirkstoff</label><select class="form-input" id="bz-wirkstoff"><option>Ameisensäure</option><option>Oxalsäure</option><option>Milchsäure</option><option value="Thymol">Thymol (Apiguard, Thymovar)</option><option>Andere</option></select></div>
+      <div class="form-row"><label class="form-label">Kaufdatum</label><input class="form-input" type="date" id="bz-datum"></div></div>
+    <div class="form-row"><label class="form-label">Präparat (Name auf der Packung)</label><input class="form-input" id="bz-praeparat" placeholder="z. B. Ameisensäure 60 % ad us. vet."></div>
+    <div class="row2"><div class="form-row"><label class="form-label">Charge</label><input class="form-input" id="bz-charge"></div>
+      <div class="form-row"><label class="form-label">Belegnummer</label><input class="form-input" id="bz-beleg" placeholder="Rechnung / Lieferschein"></div></div>
+    <div class="form-row"><label class="form-label">Lieferant (Name, Anschrift)</label><input class="form-input" id="bz-lieferant"></div>
+    <div class="row2"><div class="form-row"><label class="form-label">Menge pro Volk</label><input class="form-input" id="bz-dosis" placeholder="wenn bei der Behandlung nichts steht"></div>
+      <div class="form-row"><label class="form-label">Wartezeit Honig</label><input class="form-input" id="bz-wartezeit" placeholder="laut Beipackzettel"></div></div>
+    <div class="row2"><div class="form-row"><label class="form-label">Gekaufte Menge</label><input class="form-input" id="bz-menge" placeholder="optional"></div>
+      <div class="form-row"><label class="form-label">Tierarzt</label><input class="form-input" id="bz-tierarzt" placeholder="nur falls verschrieben"></div></div>
+    <div class="modal-actions"><button class="btn-sm" id="bz-loeschen" style="margin-right:auto;color:var(--red);" onclick="delBezug()">Löschen</button><button class="btn-sm" onclick="closeModal('modal-bezug')">Abbrechen</button><button class="btn-primary" onclick="saveBezug()">Speichern</button></div>
+  </div>
+</div>
 <div id="view-auswertung" style="display:none;position:fixed;inset:0;z-index:500;background:var(--bg);overflow-y:auto;">
   <div class="header" style="position:sticky;top:0;z-index:2;">
     <div class="header-top">
@@ -366,6 +435,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
           <button class="btn-primary" onclick="openModal('modal-addstandort')">+ Standort</button>
         </div>
       </div>
+      <div class="gps-banner" id="gps-banner" hidden></div>
       <div id="standorte-list"></div>
       <div id="tub-fahrplan"></div>
     </div>
@@ -374,6 +444,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
       <div class="selection-banner" id="sel-banner"><div><div style="font-size:14px;font-weight:600;" id="sel-count">0 ausgewählt</div><div style="font-size:11px;opacity:0.85;">Weitere antippen</div></div><div style="display:flex;gap:6px;"><button class="banner-cancel" id="sel-all-btn" onclick="toggleSelAll()">Alle</button><button class="banner-cancel" onclick="cancelSelect()">Abbrechen</button></div></div>
       <div class="section-header"><span class="section-title" id="detail-title"></span><div style="display:flex;gap:6px;"><button class="btn-sm dk-start" onclick="diktatStart()" title="Sprachdiktat für diesen Stand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><line x1="12" y1="17.5" x2="12" y2="21"/></svg>Diktat</button><button class="btn-primary" onclick="openAddVolkHere()">+ Volk</button></div></div>
       <div class="detail-ernte" id="detail-ernte"></div>
+      <div class="detail-gps" id="detail-gps"></div>
       <div class="card" style="margin-bottom:160px;"><div id="voelker-list"></div></div>
     </div>
     <div id="view-volk" style="display:none;">
@@ -384,7 +455,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
     </div>
   </div>
   <div id="tab-aufgaben" class="section">
-    <div class="section-header"><span class="section-title" id="aufgaben-title">Aufgaben</span><div style="display:flex;gap:6px;"><button class="btn-sm" onclick="exportICS()" title="Termine als Kalenderdatei">📅 Kalender</button><button class="btn-sm" onclick="printAufgaben()" title="Aufgaben nach Standort drucken">🖨️ Drucken</button><button class="btn-primary" onclick="openAufgabeModal([])">+ Aufgabe</button></div></div>
+    <div class="section-header"><span class="section-title" id="aufgaben-title">Aufgaben</span><div style="display:flex;gap:6px;"><button class="btn-sm" onclick="openKalender()" title="Aufgaben im Google-Kalender">📅 Kalender</button><button class="btn-sm" onclick="printAufgaben()" title="Aufgaben nach Standort drucken">🖨️ Drucken</button><button class="btn-primary" onclick="openAufgabeModal([])">+ Aufgabe</button></div></div>
     <div class="filter-bar" id="filter-bar"></div>
     <div class="card"><div id="aufgaben-list"></div></div>
   </div>
@@ -701,7 +772,17 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
   <div class="dk-fragen" id="dk-fragen"></div>
   <div class="dk-liste" id="dk-liste"></div>
   <div class="dk-fuss">
-    <label class="dk-opt"><input type="checkbox" id="dk-vorlesen" onchange="dkVorlesenSpeichern()"> Rückfragen vorlesen</label>
+    <div class="dk-optionen">
+      <label class="dk-opt"><input type="checkbox" id="dk-startwort" onchange="dkStartwortSpeichern()"> Startwort „Eintrag“</label>
+      <label class="dk-opt"><input type="checkbox" id="dk-vorlesen" onchange="dkVorlesenSpeichern()"> Rückfragen vorlesen</label>
+      <select class="dk-stimme" id="dk-stimme" onchange="dkStimmeWahl()">
+        <option value="Charon">Stimme: Charon (m)</option>
+        <option value="Kore">Stimme: Kore (w)</option>
+        <option value="Puck">Stimme: Puck (m)</option>
+        <option value="Aoede">Stimme: Aoede (w)</option>
+        <option value="handy">Stimme: Handy</option>
+      </select>
+    </div>
     <button class="dk-ende" onclick="diktatEnde()">Beenden</button>
   </div>
   <div class="dk-sperre" id="dk-sperre" hidden><button class="dk-entsperren" id="dk-entsperren">Gedrückt halten zum Entsperren</button></div>
@@ -747,7 +828,7 @@ window.addEventListener('offline',updSync);
 // Auth UI
 window.signInWithGoogle=async()=>{try{await signInWithPopup(auth,provider);}catch(e){alert('Anmeldung fehlgeschlagen: '+e.message);}};
 window.doSignOut=async()=>{if(confirm('Wirklich abmelden?')){await signOut(auth);}};
-window.toggleUserMenu=()=>{const b=document.getElementById('logout-btn'),a=document.getElementById('ausw-btn');const on=b.style.display!=='inline';b.style.display=on?'inline':'none';a.style.display=on?'inline':'none';};
+window.toggleUserMenu=()=>{const b=document.getElementById('logout-btn'),a=document.getElementById('ausw-btn'),bb=document.getElementById('bb-btn');const on=b.style.display!=='inline';b.style.display=on?'inline':'none';a.style.display=on?'inline':'none';bb.style.display=on?'inline':'none';};
 window.openAuswertung=()=>{toggleUserMenu();document.getElementById('view-auswertung').style.display='';renderAuswertung();};
 window.closeAuswertung=()=>{document.getElementById('view-auswertung').style.display='none';};
 
@@ -775,7 +856,7 @@ onAuthStateChanged(auth,user=>{
   } else {
     currentUid=null;
     stopListeners();
-    voelker=[];aufgaben=[];eintraege=[];standorteListe=[];standorteObj={};
+    voelker=[];aufgaben=[];eintraege=[];standorteListe=[];standorteObj={};bezuege=[];
     activeStandort=null;activeVolkId=null;
     document.getElementById('login-screen').style.display='flex';
     document.getElementById('loading').style.display='none';
@@ -785,7 +866,7 @@ onAuthStateChanged(auth,user=>{
   }
 });
 
-let voelker=[],voelkerAlle=[],aufgaben=[],eintraege=[],standorteListe=[],standorteObj={};
+let voelker=[],voelkerAlle=[],aufgaben=[],eintraege=[],standorteListe=[],standorteObj={},bezuege=[];
 let activeStandort=null,activeVolkId=null,singleVolkId=null;
 let pendingIds=[],activeFilter='alle',isUrgent=false;
 let selectMode=false,selectedIds=new Set(),longPressTimer=null;
@@ -851,6 +932,7 @@ function startL(){
   _unsubs.push(onSnapshot(uc('standorte'),s=>{standorteListe=s.docs.map(d=>d.data().name);standorteObj={};s.docs.forEach(d=>{standorteObj[d.data().name]=d.data();});c();if(n>=4)renderAll();},e=>{console.error(e);c();}));
   _unsubs.push(onSnapshot(uc('voelker'),s=>{voelkerAlle=s.docs.map(d=>({id:d.id,...d.data()}));voelker=voelkerAlle.filter(v=>!v.archiviert);c();setSS('ok');if(n>=4)renderAll();},e=>{console.error(e);c();setSS('offline');}));
   _unsubs.push(onSnapshot(uc('aufgaben'),s=>{aufgaben=s.docs.map(d=>({id:d.id,...d.data()}));c();if(n>=4){renderAufgaben();if(activeVolkId)renderTL();}},e=>{console.error(e);c();}));
+  _unsubs.push(onSnapshot(uc('arzneimittel'),s=>{bezuege=s.docs.map(d=>({id:d.id,...d.data()}));if(document.getElementById('view-bestandsbuch').style.display!=='none')renderBestandsbuch();},e=>console.error('Bestandsbuch',e)));
   _unsubs.push(onSnapshot(uc('eintraege'),s=>{eintraege=s.docs.map(d=>({id:d.id,...d.data()}));c();if(n>=4){if(activeVolkId)renderTL();else if(!activeStandort)renderStandorte();}},e=>{console.error(e);c();}));
 }
 
@@ -1131,10 +1213,15 @@ window.delStandortByName=async(ort)=>{
   await deleteDoc(ud('standorte',ort));
   setSS('ok');
 };
+function renderGpsZeile(){
+  const el=document.getElementById('detail-gps');if(!el||!activeStandort)return;
+  const g=(standorteObj[activeStandort]||{}).gps;
+  el.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>'+(g?'<span>GPS festgelegt'+(g.datum?' am '+fmtD(g.datum):'')+(g.gen?' (±'+g.gen+' m)':'')+'</span><button onclick="gpsFestlegen()">neu festlegen</button>':'<button onclick="gpsFestlegen()">Standort hier festlegen</button>');
+}
 function renderVL(){
   const el=document.getElementById('voelker-list'),vv=alpha(voelker.filter(v=>v.ort===activeStandort),'name'),off=aufgaben.filter(a=>!a.done);
   document.getElementById('detail-title').textContent=activeStandort+' ('+vv.length+')';
-  {const j=String(new Date().getFullYear()),er=((standorteObj[activeStandort]||{}).ernten||[]).filter(x=>String(x.datum||'').startsWith(j));document.getElementById('detail-ernte').textContent=er.length?'Ernte '+j+': '+er.reduce((a,x)=>a+(+x.eimer||0),0)+' Eimer':'';}
+  renderGpsZeile();{const j=String(new Date().getFullYear()),er=((standorteObj[activeStandort]||{}).ernten||[]).filter(x=>String(x.datum||'').startsWith(j));document.getElementById('detail-ernte').textContent=er.length?'Ernte '+j+': '+er.reduce((a,x)=>a+(+x.eimer||0),0)+' Eimer':'';}
   if(!vv.length){el.innerHTML='<div class="empty-state">Noch keine Völker.</div>';return;}
   el.innerHTML=vv.map(v=>{
     const auf=off.filter(a=>a.volkId===v.id).length,dring=off.filter(a=>a.dringend&&a.volkId===v.id).length;
@@ -2267,6 +2354,22 @@ window.exportICS=()=>{
   setTimeout(()=>{document.body.removeChild(a2);URL.revokeObjectURL(url);},400);
 };
 
+// Kalender-Abo: geheimer Link von der Funktion „kalenderLink“, Google holt sich die Aufgaben über „kalender“ selbst ab
+async function kalLaden(neu){
+  const el=document.getElementById('kal-link');el.value='wird geladen …';
+  if(!navigator.onLine){el.value='Kein Netz – später nochmal öffnen.';return;}
+  try{const r=await (await dkFn()).kalenderLink({neu:!!neu});el.value=r.data.url;}
+  catch(e){console.error('Kalender',e);el.value='Link nicht verfügbar ('+(e.code||e.message||e)+')';}
+}
+window.openKalender=()=>{document.getElementById('kal-kopieren').textContent='Link kopieren';openModal('modal-kalender');kalLaden(false);};
+window.kalNeu=()=>{if(confirm('Neuen Link erzeugen? Der alte hört dann sofort auf zu gehen, du musst den neuen im Google-Kalender abonnieren.'))kalLaden(true);};
+window.kalKopieren=async()=>{
+  const el=document.getElementById('kal-link'),b=document.getElementById('kal-kopieren');
+  if(!/^https:/.test(el.value))return;
+  try{await navigator.clipboard.writeText(el.value);}catch(_){el.select();try{document.execCommand('copy');}catch(__){}}
+  b.textContent='Kopiert ✓';setTimeout(()=>{b.textContent='Link kopieren';},2000);
+};
+
 window.printAufgaben=()=>{
   const t=today();
   const esc=x=>String(x||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
@@ -2309,6 +2412,92 @@ window.printAufgaben=()=>{
 };
 
 window.setFilter=(v)=>{activeFilter=v;renderFB();renderAufgaben();};
+
+/* ---------- Bestandsbuch: Anwendung von Arzneimitteln (Muster LWG Bayern nach VO (EU) 2019/6, Art. 108) ----------
+   Gekaufte Mittel (Collection „arzneimittel“) einmal eintragen; jeder Behandlung wird das zuletzt vor dem
+   Behandlungsdatum gekaufte Mittel mit gleichem Wirkstoff zugeordnet. Behandlungen selbst bleiben unverändert. */
+let _bbJahr=null,_bezugId=null;
+function bbWirkstoff(m){m=m||'';if(m.indexOf('Ameisensäure')===0)return'Ameisensäure';if(m.indexOf('Oxalsäure')===0)return'Oxalsäure';if(m==='Milchsäure')return'Milchsäure';if(m==='Apiguard'||m==='Thymovar')return'Thymol';return'Andere';}
+function bbBezugFuer(e){const w=bbWirkstoff(e.mittel);return bezuege.filter(b=>b.wirkstoff===w&&(b.datum||'')<=e.datum).sort((a,b)=>(b.datum||'').localeCompare(a.datum||''))[0]||null;}
+function bbHalter(){try{return localStorage.getItem('buzz_bb_halter')||'';}catch(_){return'';}}
+window.bbHalterSpeichern=()=>{try{localStorage.setItem('buzz_bb_halter',document.getElementById('bb-halter').value);}catch(_){}};
+function bbZeilen(jahr){
+  const vAll={};voelkerAlle.forEach(v=>{vAll[v.id]=v;});
+  const grp={};
+  eintraege.filter(e=>e.typ==='varroa'&&e.datum&&e.datum.slice(0,4)===jahr&&e.mittel!=='Teilen & Behandeln').forEach(e=>{
+    const v=vAll[e.volkId],b=bbBezugFuer(e),ort=v?(v.ort||''):'';
+    const menge=(e.dosis||(b&&b.dosis)||'')+(e.wdh&&e.wdh!=='Einmalig'?(e.dosis||(b&&b.dosis)?', ':'')+e.wdh:'');
+    const k=[e.datum,ort,e.mittel,b?b.id:'',menge].join('|');
+    (grp[k]=grp[k]||{datum:e.datum,ort,mittel:e.mittel,b,menge,voelker:[]}).voelker.push(v?v.name:'?');
+  });
+  return Object.values(grp).map(r=>{r.voelker.sort((a,b)=>a.localeCompare(b,'de',{numeric:true}));return r;})
+    .sort((a,b)=>a.datum.localeCompare(b.datum)||a.ort.localeCompare(b.ort,'de'));
+}
+window.openBestandsbuch=()=>{toggleUserMenu();document.getElementById('view-bestandsbuch').style.display='';renderBestandsbuch();};
+window.closeBestandsbuch=()=>{document.getElementById('view-bestandsbuch').style.display='none';};
+window.bbJahrWahl=j=>{_bbJahr=j;renderBestandsbuch();};
+function renderBestandsbuch(){
+  const el=document.getElementById('bb-content'),esc=awEsc,jNow=today().slice(0,4);
+  const jahre=[...new Set(eintraege.filter(e=>e.typ==='varroa'&&e.datum).map(e=>e.datum.slice(0,4)))];
+  if(!jahre.includes(jNow))jahre.push(jNow);jahre.sort().reverse();
+  if(!_bbJahr||!jahre.includes(_bbJahr))_bbJahr=jNow;
+  const z=bbZeilen(_bbJahr),fehlt=z.filter(r=>!r.b).length;
+  let h='<div class="bb-abschnitt"><div class="bb-kopf"><span class="bb-titel">Eigentümer / Halter</span></div><textarea class="form-input" id="bb-halter" rows="2" placeholder="Name, Anschrift (steht oben auf dem Ausdruck)" onchange="bbHalterSpeichern()">'+esc(bbHalter())+'</textarea></div>';
+  h+='<div class="bb-abschnitt"><div class="bb-kopf"><span class="bb-titel">Gekaufte Mittel</span><button class="btn-sm" onclick="openBezug()">+ Mittel</button></div>';
+  const bz=[...bezuege].sort((a,b)=>(b.datum||'').localeCompare(a.datum||''));
+  h+=bz.length?bz.map(b=>'<button class="bb-bezug" onclick="openBezug(\''+b.id+'\')">'+esc(b.praeparat||b.wirkstoff)+(b.charge?' · Ch. '+esc(b.charge):' · <span style="color:var(--red)">Charge fehlt</span>')
+      +'<small>'+esc(b.wirkstoff)+' · gekauft '+(b.datum?fmtD(b.datum):'–')+(b.lieferant?' · '+esc(b.lieferant):'')+'</small></button>').join('')
+    :'<div class="bb-leer">Noch nichts eingetragen. Trag jedes gekaufte Varroa-Mittel einmal ein (Charge, Lieferant, Beleg). Die Behandlungen bekommen es dann automatisch zugeordnet.</div>';
+  h+='</div><div class="bb-abschnitt"><div class="bb-kopf"><span class="bb-titel">Anwendungen</span><select class="form-input" style="width:auto;padding:5px 8px;font-size:14px;" onchange="bbJahrWahl(this.value)">'+jahre.map(j=>'<option'+(j===_bbJahr?' selected':'')+'>'+j+'</option>').join('')+'</select></div>';
+  if(fehlt)h+='<div class="bb-hinweis">Bei '+fehlt+' Eintr'+(fehlt===1?'ag':'ägen')+' fehlt das gekaufte Mittel (Charge, Lieferant). Dafür ist kein Mittel mit dem Wirkstoff und einem Kaufdatum davor eingetragen.</div>';
+  h+=z.length?z.map(r=>'<div class="bb-z"><strong>'+fmtD(r.datum)+'</strong> · '+esc(r.ort||'ohne Stand')+' · '+r.voelker.length+(r.voelker.length===1?' Volk':' Völker')
+      +'<small>'+esc(r.mittel)+(r.menge?' · '+esc(r.menge):'')+' · '+(r.b?esc(r.b.praeparat||r.b.wirkstoff)+(r.b.charge?', Ch. '+esc(r.b.charge):''):'<span class="bb-fehlt">kein gekauftes Mittel zugeordnet</span>')+'</small>'
+      +'<small>'+esc(r.voelker.join(', '))+'</small></div>').join('')
+    :'<div class="bb-leer">Keine Behandlungen in '+_bbJahr+'.</div>';
+  h+='<div style="margin-top:16px;"><button class="btn-primary" style="width:100%;" onclick="printBestandsbuch()">Drucken / als PDF speichern</button></div>';
+  h+='<div class="bb-leer" style="font-style:normal;font-size:12.5px;margin-top:8px;">Spalten nach dem Muster der LWG Bayern (VO (EU) 2019/6, Art. 108). Ausdruck mit Belegen 5 Jahre aufbewahren. Der Stand ist der heutige Stand des Volks.</div></div>';
+  el.innerHTML=h;
+}
+window.openBezug=id=>{
+  _bezugId=id||null;const b=(id&&bezuege.find(x=>x.id===id))||{};
+  const set=(k,v)=>{document.getElementById('bz-'+k).value=v;};
+  set('wirkstoff',b.wirkstoff||'Ameisensäure');set('datum',b.datum||today());
+  ['praeparat','charge','beleg','lieferant','dosis','menge','tierarzt'].forEach(k=>set(k,b[k]||''));
+  set('wartezeit',b.wartezeit!=null?b.wartezeit:'0 Tage');
+  if(!id){const l=[...bezuege].sort((a,b)=>(b.datum||'').localeCompare(a.datum||''))[0];if(l&&l.lieferant)set('lieferant',l.lieferant);}
+  document.getElementById('bezug-titel').textContent=id?'Gekauftes Mittel ändern':'Gekauftes Mittel';
+  document.getElementById('bz-loeschen').style.display=id?'':'none';
+  openModal('modal-bezug');
+};
+window.saveBezug=async()=>{
+  const g=k=>document.getElementById('bz-'+k).value.trim();
+  const d={wirkstoff:g('wirkstoff'),datum:g('datum'),praeparat:g('praeparat'),charge:g('charge'),beleg:g('beleg'),lieferant:g('lieferant'),dosis:g('dosis'),wartezeit:g('wartezeit'),menge:g('menge'),tierarzt:g('tierarzt')};
+  if(!d.datum){alert('Bitte das Kaufdatum angeben.');return;}
+  const id=_bezugId;closeModal('modal-bezug');setSS('syncing');
+  try{if(id)await updateDoc(ud('arzneimittel',id),d);else await addDoc(uc('arzneimittel'),{...d,ts:serverTimestamp()});setSS('ok');}
+  catch(e){console.error('Bestandsbuch',e);setSS('ok');alert('Speichern fehlgeschlagen: '+(e.message||e));}
+};
+window.delBezug=async()=>{
+  const id=_bezugId;if(!id||!confirm('Dieses gekaufte Mittel löschen? Die Behandlungen bleiben, verlieren aber die Charge.'))return;
+  closeModal('modal-bezug');await deleteDoc(ud('arzneimittel',id)).catch(e=>alert('Löschen fehlgeschlagen: '+(e.message||e)));
+};
+window.printBestandsbuch=()=>{
+  const z=bbZeilen(_bbJahr),esc=x=>String(x||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
+  const halter=(document.getElementById('bb-halter')||{}).value||bbHalter();
+  let h='<div class="pr-h1">Bestandsbuch über die Anwendung von Arzneimitteln</div><div class="pr-sub">gemäß Verordnung (EU) 2019/6, Art. 108 · Jahr '+esc(_bbJahr)
+    +'<br>Eigentümer / Halter: '+(halter?esc(halter).replace(/\n/g,', '):'________________________________________')+'</div>';
+  h+='<table class="pr-bb"><thead><tr><th>Datum</th><th>Bezeichnung des Arzneimittels (+ Charge)</th><th>Menge pro Bienenvolk</th><th>Name und Anschrift des Lieferanten</th><th>Beleg&shy;nummer</th>'
+    +'<th>Standort der Bienenvölker</th><th>Nummern der Bienenvölker</th><th>ggf. Name und Anschrift des Tierarztes</th><th>Wartezeit (laut Packungsbeilage)</th><th>Behandlungs&shy;dauer in Tagen</th></tr></thead><tbody>';
+  h+=z.length?z.map(r=>{const b=r.b||{};
+    return '<tr><td>'+fmtD(r.datum)+'</td><td>'+(r.b?esc(b.praeparat||b.wirkstoff)+(b.charge?' (Ch. '+esc(b.charge)+')':'')+'<br>':'<span class="pr-fehlt">Charge fehlt</span><br>')+esc(r.mittel)+'</td>'
+      +'<td>'+esc(r.menge)+'</td><td>'+esc(b.lieferant)+'</td><td>'+esc(b.beleg)+'</td><td>'+esc(r.ort)+'</td><td>'+esc(r.voelker.join(', '))+' ('+r.voelker.length+')</td>'
+      +'<td>'+esc(b.tierarzt)+'</td><td>'+esc(b.wartezeit)+'</td><td>'+(behDauer(r.mittel)||1)+'</td></tr>';}).join('')
+    :'<tr><td colspan="10">Keine Anwendungen in '+esc(_bbJahr)+'.</td></tr>';
+  h+='</tbody></table><div class="pr-foot">Erstellt mit Buzz am '+fmtD(today())+' · '+z.reduce((n,r)=>n+r.voelker.length,0)+' Anwendungen · zusammen mit den Belegen 5 Jahre aufbewahren</div>';
+  const pa=document.getElementById('print-area');pa.innerHTML=h;pa.classList.add('quer');
+  window.addEventListener('afterprint',()=>pa.classList.remove('quer'),{once:true});
+  setTimeout(()=>window.print(),60);
+};
 
 window.openModal=(id)=>{document.getElementById(id).classList.add('open');history.pushState({modal:id},'',location.href);};
 window.closeModal=(id)=>document.getElementById(id).classList.remove('open');
@@ -2600,7 +2789,9 @@ window.togSkStandort=async(encOrt,e)=>{
   const cur=standorteObj[ort]||{};
   const newVal=!cur.schwarmkontrolle;
   setSS('syncing');
-  await setDoc(ud('standorte',ort),{name:ort,schwarmkontrolle:newVal,ts:serverTimestamp()});
+  // nur das Feld ändern, sonst gehen Ernten und GPS des Stands verloren
+  if(standorteObj[ort])await updateDoc(ud('standorte',ort),{schwarmkontrolle:newVal,ts:serverTimestamp()});
+  else await setDoc(ud('standorte',ort),{name:ort,schwarmkontrolle:newVal,ts:serverTimestamp()});
   setSS('ok');
 };
 let _skSort=false;
@@ -2611,6 +2802,7 @@ window.toggleSkSort=()=>{
   renderStandorte();setTimeout(initStandortSwipe,50);
 };
 function renderAll(){
+  if(!_gpsErst){_gpsErst=true;setTimeout(gpsSuchen,300);}
   if(activeVolkId)renderTL();
   else if(activeStandort)renderVL();
   else{renderStandorte();setTimeout(initStandortSwipe,50);}
@@ -2632,9 +2824,10 @@ const DK_MODELL='claude-haiku-5-5';
 const DK_RICHT={N:'Nord',O:'Ost',S:'Süd',W:'West'};
 let dk=null,_dkCall=null;
 const dkEl=id=>document.getElementById(id);
-async function dkCallable(){
+async function dkFn(){
   // erst beim Diktat laden: die App startet weiter ohne Netz
-  if(!_dkCall){const m=await import('https://www.gstatic.com/firebasejs/11.0.0/firebase-functions.js');_dkCall=m.httpsCallable(m.getFunctions(app,'europe-west3'),'diktat',{timeout:60000});}
+  if(!_dkCall){const m=await import('https://www.gstatic.com/firebasejs/11.0.0/firebase-functions.js'),f=m.getFunctions(app,'europe-west3');
+    _dkCall={diktat:m.httpsCallable(f,'diktat',{timeout:60000}),sprich:m.httpsCallable(f,'sprich',{timeout:20000}),frage:m.httpsCallable(f,'frage',{timeout:60000}),kalenderLink:m.httpsCallable(f,'kalenderLink',{timeout:20000})};}
   return _dkCall;
 }
 // „SO 2b“ vorlesen als „Südost 2 b“
@@ -2646,8 +2839,10 @@ function dkVolk(s,name,stand){if(!name)return null;const st=stand||s.stand;retur
 /* Anzeige */
 function dkStatus(){
   const s=dk;if(!s)return;
-  const z=s.endet?['','wird abgeschlossen …']:s.spricht?['spricht','spricht …']:s.hoert?['an','hört zu']:['aus',navigator.onLine?'Mikro aus':'kein Netz'];
+  const sw=dkStartwort(),hoer=s.frageNaechste?['an','hört deine Frage']:!sw?['an','hört zu']:s.modus==='auf'?['an','nimmt auf']:s.modus==='antwort'?['an','wartet auf Antwort']:['wartet','wartet auf „Eintrag“'];
+  const z=s.endet?['','wird abgeschlossen …']:s.spricht?['spricht','spricht …']:s.hoert?hoer:['aus',navigator.onLine?'Mikro aus':'kein Netz'];
   dkEl('dk-dot').className='dk-dot '+z[0];dkEl('dk-status').textContent=z[1];
+  dkEl('dk-live').classList.toggle('wartet',sw&&s.modus==='warten');
 }
 function dkSatz(text){const d=document.createElement('div');d.className='dk-satz';const h=document.createElement('div');h.className='dk-hoer';h.textContent='„'+text+'“';d.append(h);dkEl('dk-liste').prepend(d);return d;}
 function dkZeile(satz,art,text,it){
@@ -2701,7 +2896,7 @@ function dkRecStart(){
     let zw='';
     for(let i=e.resultIndex;i<e.results.length;i++){
       const t=((e.results[i][0]&&e.results[i][0].transcript)||'').trim();if(!t)continue;
-      if(e.results[i].isFinal){if(fertig.has(i))continue;fertig.add(i);dkSenden(t);}else zw+=t+' ';
+      if(e.results[i].isFinal){if(fertig.has(i))continue;fertig.add(i);dkEingang(t);}else zw+=t+' ';
     }
     dkEl('dk-live').textContent=zw.trim();
   };
@@ -2714,19 +2909,122 @@ function dkRecStart(){
   s.rec=r;s.aktiv=true;
   try{r.start();}catch(e){s.aktiv=false;setTimeout(dkRecStart,800);}
 }
-function dkSprich(text){
-  const s=dk;if(!s||!text||!dkEl('dk-vorlesen').checked||!('speechSynthesis' in window))return;
-  s.spricht=true;dkStatus();
-  try{s.rec&&s.rec.abort();}catch(_){} // Mikro aus, sonst diktiert sich Buzz selbst
-  let fertig=false;
-  const weiter=()=>{if(fertig)return;fertig=true;if(dk!==s)return;s.spricht=false;dkStatus();dkRecStart();};
-  const u=new SpeechSynthesisUtterance(dkSprechText(text));u.lang='de-DE';u.onend=weiter;u.onerror=weiter;
-  try{speechSynthesis.cancel();speechSynthesis.speak(u);}catch(_){weiter();}
-  setTimeout(()=>{if(!speechSynthesis.speaking)weiter();},20000);
+// Vorlesen der Reihe nach: natürliche Cloud-Stimme (Funktion „sprich“), bei Problemen die Handy-Stimme.
+// Die Stimme wird geholt, während das Mikro noch läuft; aus ist es nur, solange Buzz wirklich spricht.
+function dkSprich(text,frage){
+  const s=dk;if(!s||!text)return;
+  if(!dkEl('dk-vorlesen').checked){if(frage)dkAntwortFenster();return;}
+  if(frage)s.sprFrage=true;
+  const t=dkSprechText(text),stimme=dkEl('dk-stimme').value;
+  const ton=stimme==='handy'?Promise.resolve(''):dkFn().then(f=>f.sprich({text:t,stimme})).then(r=>(r.data&&r.data.audio)||'').catch(e=>{console.warn('Sprachausgabe',e);return '';});
+  s.sprOffen=(s.sprOffen||0)+1;
+  s.sprKette=(s.sprKette||Promise.resolve()).then(async()=>{const b64=await ton;await dkAbspielen(s,t,b64);});
 }
+function dkAbspielen(s,t,b64){
+  return new Promise(ok=>{
+    if(dk!==s){ok();return;}
+    s.spricht=true;dkStatus();
+    try{s.rec&&s.rec.abort();}catch(_){} // Mikro aus, sonst diktiert sich Buzz selbst
+    let fertig=false,ersatz=false;
+    const weiter=()=>{if(fertig)return;fertig=true;s.audio=null;s.sprOffen--;
+      if(dk===s&&!s.sprOffen){s.spricht=false;if(s.sprFrage){s.sprFrage=false;dkAntwortFenster();}dkStatus();dkRecStart();}ok();};
+    const handy=()=>{if(ersatz||fertig)return;ersatz=true;
+      if(!('speechSynthesis' in window)){weiter();return;}
+      const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';u.onend=weiter;u.onerror=weiter;
+      try{speechSynthesis.cancel();speechSynthesis.speak(u);}catch(_){weiter();}
+      setTimeout(()=>{if(!speechSynthesis.speaking)weiter();},20000);};
+    if(!b64){handy();return;}
+    const a=new Audio('data:audio/mpeg;base64,'+b64);s.audio=a;
+    a.onended=weiter;a.onerror=handy;
+    a.play().catch(handy);
+    setTimeout(()=>{if(!ersatz){try{a.pause();}catch(_){}weiter();}},45000);
+  });
+}
+
 async function dkWach(){try{if(dk&&'wakeLock' in navigator)dk.wake=await navigator.wakeLock.request('screen');}catch(_){}}
 document.addEventListener('visibilitychange',()=>{if(dk&&document.visibilityState==='visible'){dkWach();dkRecStart();}});
 window.addEventListener('online',dkStatus);window.addEventListener('offline',dkStatus);
+
+/* Startwort: „Eintrag“ am Satzanfang öffnet, „Ende“ oder „Pause“ am Satzende schließt.
+   Was dazwischen gesagt wird, geht an Claude; alles andere (z. B. Gespräch am Stand) wird verworfen.
+   Nach einer Rückfrage zählt der nächste Satz auch ohne Startwort als Antwort (20 s lang). */
+const DK_START=/^\s*(?:neuer\s+)?ein\s?trag\b[\s,.:;!?-]*/i,DK_STOPP=/[\s,.;:!?-]*\b(?:ende|pause)[\s.!?]*$/i;
+const dkStartwort=()=>dkEl('dk-startwort').checked;
+const DK_FRAGE=/^\s*frage\b[\s,.:;!?-]*/i,DK_STILLE=120000;
+function dkEingang(t){
+  const s=dk;if(!s)return;
+  // „Frage …“ am Satzanfang: Antwort aus den Daten des Stands, nichts wird eingetragen
+  const fq=t.match(DK_FRAGE);
+  if(fq||s.frageNaechste){
+    clearTimeout(s.frageT);s.frageNaechste=false;
+    let q=fq?t.slice(fq[0].length):t;const e=q.match(DK_STOPP);if(e)q=q.slice(0,e.index);
+    if(q.trim())dkFrage(q.trim());
+    else{s.frageNaechste=true;s.frageT=setTimeout(()=>{if(dk===s){s.frageNaechste=false;dkStatus();}},20000);}
+    if(s.modus==='antwort'||(e&&s.modus==='auf'))dkModus('warten');else dkStatus();
+    return;
+  }
+  if(!dkStartwort()){dkSenden(t);return;}
+  let rest=t,stopp=false;
+  const m=rest.match(DK_START);
+  if(m){rest=rest.slice(m[0].length);if(s.modus!=='auf')dkModus('auf');}
+  else if(s.modus==='warten')return; // ohne Startwort nicht für Buzz
+  const e=rest.match(DK_STOPP);
+  if(e){rest=rest.slice(0,e.index);stopp=true;}
+  if(rest.trim())dkSenden(rest);
+  if(stopp||s.modus==='antwort')dkModus('warten');
+  else if(s.modus==='auf'){clearTimeout(s.stilleT);s.stilleT=setTimeout(()=>{if(dk===s&&s.modus==='auf')dkModus('warten');},DK_STILLE);}
+}
+function dkModus(m){
+  const s=dk;if(!s)return;const vor=s.modus;s.modus=m;clearTimeout(s.antwortT);clearTimeout(s.stilleT);
+  if(m==='auf')s.stilleT=setTimeout(()=>{if(dk===s&&s.modus==='auf')dkModus('warten');},DK_STILLE);
+  if(m==='antwort')s.antwortT=setTimeout(()=>{if(dk===s&&s.modus==='antwort'){s.modus='warten';dkStatus();}},20000);
+  if(vor!==m&&(m==='auf'||vor==='auf'))dkPiep(m==='auf');
+  dkStatus();
+}
+function dkAntwortFenster(){const s=dk;if(s&&dkStartwort()&&s.modus==='warten')dkModus('antwort');}
+// kurzer Ton: aufwärts = nimmt auf, abwärts = wartet wieder
+function dkPiep(auf){
+  const s=dk;if(!s||!s.ac)return;
+  try{const ac=s.ac;if(ac.state==='suspended')ac.resume();const t0=ac.currentTime+.02;
+    (auf?[660,990]:[990,660]).forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),a=t0+i*.13;o.frequency.value=f;
+      g.gain.setValueAtTime(.0001,a);g.gain.exponentialRampToValueAtTime(.3,a+.01);g.gain.exponentialRampToValueAtTime(.0001,a+.12);
+      o.connect(g).connect(ac.destination);o.start(a);o.stop(a+.13);});
+  }catch(_){}
+}
+
+/* Fragen am Stand: Daten des Stands kompakt als Text (Völker, Varroa-Status wie in der App, offene Aufgaben, Einträge der letzten 12 Monate) */
+const DK_OHNE=['id','volkId','typ','datum','ts','erstelltAm','refId','geaendert'];
+function dkEintragKurz(e){
+  const f=Object.entries(e).filter(([k,v])=>!DK_OHNE.includes(k)&&v!==''&&v!=null&&v!==false&&!(Array.isArray(v)&&!v.length))
+    .map(([k,v])=>k+'='+(typeof v==='object'?JSON.stringify(v):typeof v==='number'?Math.round(v*10)/10:v)).join(', ');
+  return (e.datum+' '+tlLabel(e.typ)+(f?': '+f:'')).slice(0,400);
+}
+function dkFrageDaten(stand){
+  const t=today(),ab=addDaysIso(t,-365),tmp=document.createElement('div');
+  const vs=alpha(voelker.filter(v=>v.ort===stand),'name');
+  const teile=vs.map(v=>{
+    let st='';try{tmp.innerHTML=varroaStatusKarte(v)||'';st=tmp.textContent.replace(/\s+/g,' ').trim();}catch(_){}
+    const es=eintraege.filter(e=>e.volkId===v.id&&e.datum&&e.datum>=ab).sort((a,b)=>a.datum<b.datum?-1:a.datum>b.datum?1:0).map(dkEintragKurz);
+    const af=aufgaben.filter(a=>a.volkId===v.id&&!a.done).map(a=>(a.datum||'ohne Datum')+' '+a.text+(istDringend(a)?' (dringend)':''));
+    return '### '+v.name+' ('+(getVolkTyp(v)==='JV'?'Jungvolk':'Wirtschaftsvolk')+(v.koeniginFarbe?', Königin '+v.koeniginFarbe+(v.koeniginJahr?' '+v.koeniginJahr:''):'')+')\n'+
+      'Varroa-Status laut App: '+(st||'keine Meldung')+'\nOffene Aufgaben: '+(af.join('; ')||'keine')+'\nEinträge der letzten 12 Monate:\n'+(es.join('\n')||'keine');
+  });
+  const so=standorteObj[stand]||{},ern=(so.ernten||[]).map(x=>x.datum+': '+x.eimer+' Eimer').join('; ');
+  const ohne=aufgaben.filter(a=>!a.done&&!a.volkId).map(a=>(a.datum||'ohne Datum')+' '+a.text);
+  return 'Völker am Stand ('+vs.length+'): '+vs.map(v=>v.name).join(', ')+'\nErnten am Stand: '+(ern||'keine')+
+    '\nAufgaben ohne Volk (alle Stände): '+(ohne.join('; ')||'keine')+'\n\n'+teile.join('\n\n');
+}
+function dkFrage(q){
+  const s=dk;if(!s||s.endet)return;
+  const satz=dkSatz('Frage: '+q);
+  s.kette=s.kette.then(async()=>{
+    let r;
+    try{r=(await (await dkFn()).frage({frage:q,stand:s.stand,heute:today(),modell:DK_MODELL,daten:dkFrageDaten(s.stand)})).data||{};}
+    catch(e){dkZeile(satz,'fehler',(navigator.onLine?'Keine Antwort':'Kein Netz')+' – bitte nochmal fragen');if(dk===s)dkSprich('Das hat nicht geklappt. Frag bitte nochmal.');console.error('Diktat',e);return;}
+    const a=String(r.antwort||'').trim()||'Dazu habe ich keine Antwort.';
+    dkZeile(satz,'antwort',a);if(dk===s)dkSprich(a);
+  }).catch(e=>console.error('Diktat',e));
+}
 
 /* Satz für Satz an Claude, der Reihe nach (der Anker hängt vom vorigen Satz ab) */
 function dkSenden(text){
@@ -2737,7 +3035,7 @@ function dkSenden(text){
 async function dkVerarbeite(s,text,satz){
   let d;
   try{
-    const call=await dkCallable();
+    const call=(await dkFn()).diktat;
     const r=await call({text,stand:s.stand,modell:DK_MODELL,aktuellesVolk:s.aktuellesVolk,
       voelker:voelker.map(v=>({name:v.name,ort:v.ort})),standorte:standorteListe,
       letzteAktionen:s.letzte.slice(-6).map(a=>({id:a.id,typ:a.typ,volk:a.volk||''})),
@@ -2745,7 +3043,7 @@ async function dkVerarbeite(s,text,satz){
     d=r.data||{};
   }catch(e){
     dkZeile(satz,'fehler',(navigator.onLine?'Nicht verarbeitet':'Kein Netz')+' – Satz bitte wiederholen');
-    if(dk===s)dkSprich('Das hat nicht geklappt. Bitte wiederholen.');
+    if(dk===s)dkSprich('Das hat nicht geklappt. Bitte wiederholen.',true);
     console.error('Diktat',e);return;
   }
   await dkAnwenden(s,satz,d);
@@ -2771,7 +3069,7 @@ async function dkAnwenden(s,satz,d){
   if(!n&&!neu.length)dkZeile(satz,'leer',s.aktuellesVolk&&s.aktuellesVolk!==vorher?'weiter mit '+s.aktuellesVolk:'–');
   dkFragenRender();
   const sag=[...ansagen,...neu.map(f=>f.text)];
-  if(sag.length&&dk===s)dkSprich(sag.join('. '));
+  if(sag.length&&dk===s)dkSprich(sag.join('. '),neu.length>0);
 }
 
 /* Durchsicht: pro Sitzung und Volk ein Eintrag, spätere Angaben ergänzen ihn */
@@ -2965,26 +3263,94 @@ async function dkAktion(s,a,fragen,ansagen){
   fragen.push('Nicht verstanden: '+typ);return null;
 }
 
+/* ---------- Stand per GPS ---------- */
+// Festlegen: am Stand einmal antippen, bis zu 15 s messen, die genaueste Messung speichern.
+// Erkennen: beim Öffnen (und beim Zurückkommen in die App) einmal messen; nächster Stand im Umkreis → Hinweis mit Diktat-Knopf.
+// Kein automatischer Sprung, damit ein Stand am Haus nicht bei jedem Öffnen aufgeht. Bei zwei nahen Ständen: Auswahl statt raten.
+const GPS_RADIUS=150;let _gpsZeit=0,_gpsErst=false,_gpsVorschlag=null,_gpsWeg=false;
+function gpsAbstand(a,b){const r=x=>x*Math.PI/180,dLa=r(b.lat-a.lat),dLo=r(b.lng-a.lng);const h=Math.sin(dLa/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLo/2)**2;return 2*6371000*Math.asin(Math.sqrt(h));}
+window.gpsFestlegen=()=>{
+  const ort=activeStandort;if(!ort)return;
+  if(!navigator.geolocation){alert('Dieses Gerät kann keinen Standort bestimmen.');return;}
+  if(!confirm('Stehst du gerade am Stand „'+ort+'“? Der Standort wird jetzt gemessen und für diesen Stand gespeichert.'))return;
+  const el=document.getElementById('detail-gps');el.textContent='Standort wird gemessen …';
+  let best=null,fertig=false,w=null,t=null;
+  const stopp=()=>{fertig=true;if(w!=null)navigator.geolocation.clearWatch(w);clearTimeout(t);};
+  const ende=async()=>{
+    if(fertig)return;stopp();
+    if(!best){alert('Kein Standort gefunden. Ist die Standortfreigabe für Chrome an?');renderGpsZeile();return;}
+    const g={lat:+best.latitude.toFixed(6),lng:+best.longitude.toFixed(6),gen:Math.round(best.accuracy),datum:today()};
+    if(g.gen>60&&!confirm('Die Messung ist ungenau (±'+g.gen+' m). Trotzdem speichern?')){renderGpsZeile();return;}
+    setSS('syncing');
+    try{if(standorteObj[ort])await updateDoc(ud('standorte',ort),{gps:g});else await setDoc(ud('standorte',ort),{name:ort,gps:g,ts:serverTimestamp()});setSS('ok');}
+    catch(e){console.error('GPS',e);alert('Speichern fehlgeschlagen.');renderGpsZeile();}
+  };
+  w=navigator.geolocation.watchPosition(p=>{if(!best||p.coords.accuracy<best.accuracy)best=p.coords;if(best.accuracy<=15)ende();},
+    e=>{if(e.code===1&&!fertig){stopp();alert('Der Standort ist für Buzz nicht freigegeben (Chrome → Website-Einstellungen → Standort).');renderGpsZeile();}},
+    {enableHighAccuracy:true,maximumAge:0,timeout:20000});
+  t=setTimeout(ende,15000);
+};
+function gpsSuchen(){
+  if(!navigator.geolocation||dk||Date.now()-_gpsZeit<30000)return;
+  const orte=aOrte(),mit=Object.values(standorteObj).filter(s=>s.gps&&typeof s.gps.lat==='number'&&orte.includes(s.name));
+  if(!mit.length)return;
+  _gpsZeit=Date.now();
+  navigator.geolocation.getCurrentPosition(p=>{
+    const hier={lat:p.coords.latitude,lng:p.coords.longitude},gen=p.coords.accuracy||0;
+    const nah=mit.map(s=>({name:s.name,d:gpsAbstand(hier,s.gps)})).filter(x=>x.d<=GPS_RADIUS+Math.min(gen,150)).sort((a,b)=>a.d-b.d);
+    let v=null;
+    if(nah.length===1||(nah.length>1&&nah[1].d-nah[0].d>Math.max(60,gen)))v={stand:nah[0].name};
+    else if(nah.length>1)v={wahl:nah.slice(0,3).map(x=>x.name)};
+    if(JSON.stringify(v)!==JSON.stringify(_gpsVorschlag))_gpsWeg=false;
+    _gpsVorschlag=v;renderGpsBanner();
+  },()=>{},{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+}
+function renderGpsBanner(){
+  const el=document.getElementById('gps-banner');if(!el)return;
+  const v=_gpsVorschlag;
+  if(!v||_gpsWeg){el.hidden=true;return;}
+  const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]),enc=x=>esc(encodeURIComponent(x).replace(/'/g,'%27'));
+  const zu='<button class="gb-zu" onclick="gpsWeg()" aria-label="Ausblenden">×</button>';
+  el.innerHTML=v.stand
+    ?'<div class="gb-kopf"><div><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg> Du bist am Stand <strong>'+esc(v.stand)+'</strong></div>'+zu+'</div><div class="gb-knoepfe"><button class="btn-primary" onclick="gpsDiktat(\''+enc(v.stand)+'\')">Diktat starten</button><button class="btn-sm" onclick="gpsOeffnen(\''+enc(v.stand)+'\')">Stand öffnen</button></div>'
+    :'<div class="gb-kopf"><div><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg> Welcher Stand ist es?</div>'+zu+'</div><div class="gb-knoepfe">'+v.wahl.map(n=>'<button class="btn-sm" style="font-size:15px;padding:9px 12px" onclick="gpsOeffnen(\''+enc(n)+'\')">'+esc(n)+'</button>').join('')+'</div>';
+  el.hidden=false;
+}
+window.gpsWeg=()=>{_gpsWeg=true;renderGpsBanner();};
+window.gpsOeffnen=n=>{showStandortDetail(decodeURIComponent(n));};
+window.gpsDiktat=n=>{showStandortDetail(decodeURIComponent(n));diktatStart({gps:true});};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&currentUid&&_gpsErst)gpsSuchen();});
+
 /* Sitzung starten und beenden */
-window.diktatStart=()=>{
+window.diktatStart=(opt)=>{
   if(dk||!activeStandort)return;
   if(!(window.SpeechRecognition||window.webkitSpeechRecognition)){alert('Das Diktat braucht Chrome (Spracherkennung).');return;}
   if(!navigator.onLine){alert('Das Diktat braucht Netz.');return;}
   dk={stand:activeStandort,aktuellesVolk:'',letzte:[],nr:0,fragen:[],fNr:0,insp:{},kette:Promise.resolve(),
-      laeuft:true,aktiv:false,hoert:false,hatGehoert:false,spricht:false,gesperrt:false,endet:false,rec:null,wake:null,sperrT:null};
+      laeuft:true,aktiv:false,hoert:false,hatGehoert:false,spricht:false,gesperrt:false,endet:false,rec:null,wake:null,sperrT:null,modus:'warten',ac:null};
+  try{dk.ac=new (window.AudioContext||window.webkitAudioContext)();}catch(_){}
   dkEl('dk-stand').textContent=activeStandort;dkEl('dk-anker').textContent='–';dkEl('dk-live').textContent='';dkEl('dk-liste').innerHTML='';dkFragenRender();
   let vl='1';try{vl=localStorage.getItem('buzz_dk_vorlesen')||'1';}catch(_){}
   dkEl('dk-vorlesen').checked=vl!=='0';
+  let sw='1';try{sw=localStorage.getItem('buzz_dk_startwort')||'1';}catch(_){}
+  dkEl('dk-startwort').checked=sw!=='0';
+  let st='Charon';try{st=localStorage.getItem('buzz_dk_stimme')||'Charon';}catch(_){}
+  dkEl('dk-stimme').value=[...dkEl('dk-stimme').options].some(o=>o.value===st)?st:'Charon';
   dkEl('diktat').classList.add('open');
   dkStatus();dkSperren();dkWach();dkRecStart();
-  dkCallable().catch(()=>{});
+  if(opt&&opt.gps)dkSprich('Stand '+activeStandort); // Ansage, damit ein falsch erkannter Stand auffällt
+  else dkFn().then(f=>{const st=dkEl('dk-stimme').value;if(st!=='handy'&&dkEl('dk-vorlesen').checked&&navigator.onLine)f.sprich({text:'Hallo',stimme:st}).catch(()=>{});}).catch(()=>{});
 };
+window.dkStartwortSpeichern=()=>{try{localStorage.setItem('buzz_dk_startwort',dkStartwort()?'1':'0');}catch(_){}if(dk){dk.modus='warten';clearTimeout(dk.antwortT);dkStatus();}};
 window.dkVorlesenSpeichern=()=>{try{localStorage.setItem('buzz_dk_vorlesen',dkEl('dk-vorlesen').checked?'1':'0');}catch(_){}};
+window.dkStimmeWahl=()=>{try{localStorage.setItem('buzz_dk_stimme',dkEl('dk-stimme').value);}catch(_){}dkSprich('So klinge ich. SO 2: gebrochen oder stehen gelassen?');};
 window.diktatEnde=async()=>{
   const s=dk;if(!s||s.endet)return;
   s.endet=true;s.laeuft=false;dkStatus();
   try{s.rec&&s.rec.abort();}catch(_){}
   try{speechSynthesis.cancel();}catch(_){}
+  try{s.audio&&s.audio.pause();}catch(_){}
+  clearTimeout(s.antwortT);clearTimeout(s.stilleT);clearTimeout(s.frageT);try{s.ac&&s.ac.close();}catch(_){}
   await s.kette.catch(()=>{});
   // unbeantwortete Rückfragen gehen nicht verloren: als Aufgabe beim Volk
   const offen=s.fragen.filter(f=>f.offen);
@@ -3006,6 +3372,7 @@ window.addEventListener('popstate', (e) => {
   // Check if any sheet is open
   const openSheet=document.querySelector('.sheet.open');
   if(openSheet){openSheet.classList.remove('open');document.querySelectorAll('.overlay.open').forEach(o=>o.classList.remove('open'));history.pushState(null,'',location.href);return;}
+  if(document.getElementById('view-bestandsbuch').style.display!=='none'){closeBestandsbuch();history.pushState(null,'',location.href);return;}
   // Navigate back through views
   if(activeVolkId){history.pushState(null,'',location.href);showStandortDetail(voelker.find(v=>v.id===activeVolkId)?.ort||'');}
   else if(activeStandort){history.pushState(null,'',location.href);showStandortList();}

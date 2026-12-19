@@ -2,9 +2,14 @@
 // Der API-Schlüssel liegt als Secret ANTHROPIC_API_KEY in Firebase, nie im Browser.
 // Die Funktion schreibt nichts in Firestore, sie liefert nur Vorschläge zurück.
 
-const {onCall, HttpsError} = require('firebase-functions/v2/https');
+const {onCall, onRequest, HttpsError} = require('firebase-functions/v2/https');
 const {defineSecret} = require('firebase-functions/params');
 const logger = require('firebase-functions/logger');
+const {applicationDefault, initializeApp} = require('firebase-admin/app');
+const {getFirestore} = require('firebase-admin/firestore');
+const crypto = require('crypto');
+
+initializeApp();
 
 const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
 
@@ -260,4 +265,205 @@ exports.diktat = onCall({
     antwort.hinweis = 'Kein Werkzeugaufruf (stop_reason ' + j.stop_reason + ')' + (text ? ': ' + text.slice(0, 300) : '');
   }
   return antwort;
+});
+
+// Rückfragen mit natürlicher Stimme vorlesen: Google Cloud Text-to-Speech, Chirp-3-HD-Stimmen.
+// Läuft mit dem Dienstkonto der Funktion im eigenen Projekt, kein weiterer Schlüssel.
+// Voraussetzung: Text-to-Speech-API im Projekt aktiviert (gcloud services enable texttospeech.googleapis.com).
+const STIMMEN = ['Charon', 'Kore', 'Puck', 'Aoede'];
+
+exports.sprich = onCall({
+  region: 'europe-west3',
+  timeoutSeconds: 20,
+  memory: '256MiB',
+  maxInstances: 2
+}, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Nicht angemeldet.');
+  if (!ERLAUBT.includes(req.auth.uid)) throw new HttpsError('permission-denied', 'Dieses Konto ist nicht freigeschaltet.');
+  const d = req.data || {};
+  const text = kurz(d.text, 700).trim();
+  if (!text) throw new HttpsError('invalid-argument', 'Kein Text.');
+  const stimme = STIMMEN.includes(d.stimme) ? d.stimme : STIMMEN[0];
+  const {access_token: token} = await applicationDefault().getAccessToken();
+  const res = await fetch('https://texttospeech.googleapis.com/v1/text:synthesize', {
+    method: 'POST',
+    headers: {'authorization': 'Bearer ' + token, 'content-type': 'application/json'},
+    body: JSON.stringify({
+      input: {text},
+      voice: {languageCode: 'de-DE', name: 'de-DE-Chirp3-HD-' + stimme},
+      audioConfig: {audioEncoding: 'MP3'}
+    })
+  });
+  if (!res.ok) {
+    const fehler = await res.text();
+    logger.error('Sprachausgabe Fehler', res.status, fehler.slice(0, 500));
+    throw new HttpsError('internal', 'Sprachausgabe meldet ' + res.status + ': ' + fehler.slice(0, 200));
+  }
+  const j = await res.json();
+  return {audio: j.audioContent || ''};
+});
+
+// Fragen am Stand („Frage: wer hat hier noch keine Behandlung?“): Claude liest die Daten des Stands
+// und antwortet kurz zum Vorlesen. Schreibt nichts, rechnet nichts selbst nach, was die App schon rechnet.
+const FRAGE_SYSTEM = `Du bist Buzz, die Stockkarten-App eines Imkers (Zander-Beuten, Oberbayern). Er steht am Bienenstand und stellt per Sprache eine Frage. Beantworte sie aus den mitgeschickten Daten dieses Stands.
+
+Regeln:
+- Die Antwort wird vorgelesen: kurz (ein Satz, höchstens drei), gesprochenes Deutsch, keine Aufzählungszeichen, kein Markdown, keine Emojis.
+- Völker mit ihrem Namen aus den Daten nennen (z. B. SO 2). Bei vielen gleichartigen zusammenfassen („alle außer SO 3“, „sieben von neun“).
+- Nur sagen, was in den Daten steht. Ist etwas nicht erfasst, sag das („dazu ist nichts eingetragen“). Nichts erfinden, nicht raten.
+- Die Spracherkennung macht Fehler („Schwammkontrolle“ = Schwarmkontrolle, „Süd Ost drei“ = SO 3, „Arme“ = Ameisensäure). Gemeint ist das Naheliegende.
+- Varroa: Der „Varroa-Status laut App“ ist maßgeblich, die App rechnet Schwellen, Diagnosefenster und Sperrzeiten. Nicht selbst neu bewerten.
+- „Behandlung“ heißt Varroa-Behandlung (Einträge Behandlung oder Teilen & Behandeln). „Durchsicht“ = Inspektion. „Diese Saison“ = laufendes Jahr, wenn nicht anders gesagt.
+- Zeitangaben bezogen auf heute („vor fünf Tagen“, „am 3. Juni“).
+- Geht die Frage über diesen Stand hinaus, sag, dass du nur die Daten dieses Stands hast.
+
+Felder der Einträge: koenigin = Königin gesehen, stifte = Stifte gesehen, weisel = Weiselzellen, weiselv = Weiselzellen verdeckelt, drohne = Drohnenbrut, futter = Futter ausreichend, honigraum/brutraum/drohnenrahmen: plus = gegeben/drauf, minus = entnommen/runter, bienen = Volksstärke, mittel = Behandlungsmittel, menge = Futtermenge in Litern, milben = gezählte Milben, dauer = Tage der Gemülldiagnose, proTag = Milben pro Tag, schwelle = Schwelle pro Tag, ueber = über der Schwelle, notiz = freie Notiz.`;
+
+exports.frage = onCall({
+  region: 'europe-west3',
+  secrets: [ANTHROPIC_API_KEY],
+  timeoutSeconds: 60,
+  memory: '256MiB',
+  maxInstances: 2
+}, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Nicht angemeldet.');
+  if (!ERLAUBT.includes(req.auth.uid)) throw new HttpsError('permission-denied', 'Dieses Konto ist nicht freigeschaltet.');
+  const d = req.data || {};
+  const frage = kurz(d.frage, 500).trim();
+  if (!frage) throw new HttpsError('invalid-argument', 'Keine Frage.');
+  const modell = MODELLE.includes(d.modell) ? d.modell : STANDARD_MODELL;
+  const daten = 'Heute: ' + kurz(d.heute, 10) + '\nStand: ' + kurz(d.stand, 100) + '\n\n' + kurz(d.daten, 200000);
+  const key = (ANTHROPIC_API_KEY.value() || '').trim();
+  if (!key) throw new HttpsError('failed-precondition', 'Secret ANTHROPIC_API_KEY fehlt.');
+  const t0 = Date.now();
+  let res;
+  try {
+    res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {'authorization': 'Bearer ' + key, 'anthropic-version': '2026-10-21', 'content-type': 'application/json'},
+      body: JSON.stringify({
+        model: modell,
+        max_tokens: 600,
+        system: [
+          {type: 'text', text: FRAGE_SYSTEM},
+          // Daten des Stands: bei mehreren Fragen kurz hintereinander zwischenspeichern
+          {type: 'text', text: daten, cache_control: {type: 'ephemeral'}}
+        ],
+        messages: [{role: 'user', content: frage}]
+      })
+    });
+  } catch (e) {
+    logger.error('Claude-API nicht erreichbar', e);
+    throw new HttpsError('unavailable', 'Claude-API nicht erreichbar.');
+  }
+  if (!res.ok) {
+    const fehler = await res.text();
+    logger.error('Claude-API Fehler (frage)', res.status, fehler.slice(0, 500));
+    throw new HttpsError('internal', 'Claude-API meldet ' + res.status + ': ' + fehler.slice(0, 200));
+  }
+  const j = await res.json();
+  const antwort = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join(' ').replace(/\s+/g, ' ').trim();
+  logger.info('frage', {modell: j.model, usage: j.usage, stop: j.stop_reason, ms: Date.now() - t0});
+  return {antwort, usage: j.usage || {}, modell: j.model || modell, ms: Date.now() - t0};
+});
+
+// ---------- Kalender-Abo ----------
+// Geheimer Link, den Google Kalender abonniert: offene Aufgaben mit Datum als ganztägige Termine.
+// Der Schlüssel liegt in users/{uid}/einstellungen/kalender und wird nur von hier aus (Admin) geschrieben.
+const KAL_URL = 'https://europe-west3-' + (process.env.GCLOUD_PROJECT || 'buzz-1ed32') + '.cloudfunctions.net/kalender';
+// wie AUTOTYP_INFO in index.html: gleiche Art am gleichen Stand und Tag wird ein Termin
+const KAL_GRUPPEN = {
+  'tub-flugling': ['✂️', 'Flugling', 'Fluglinge', ' behandeln'],
+  'tub-brutling': ['✂️', 'Brutling', 'Brutlinge', ' behandeln'],
+  'varroa-behandeln': ['💊', 'Volk', 'Völker', ' behandeln'],
+  'diagnose-ziehen': ['👓', 'Windel', 'Windeln', ' auszählen'],
+  'diagnose-wirkung': ['👓', 'Wirkkontrolle', 'Wirkkontrollen', ''],
+  'diagnose-erfolg': ['👓', 'Erfolgskontrolle', 'Erfolgskontrollen', '']
+};
+
+exports.kalenderLink = onCall({region: 'europe-west3', timeoutSeconds: 20, memory: '256MiB', maxInstances: 2}, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Nicht angemeldet.');
+  const uid = req.auth.uid;
+  if (!ERLAUBT.includes(uid)) throw new HttpsError('permission-denied', 'Dieses Konto ist nicht freigeschaltet.');
+  const ref = getFirestore().doc('users/' + uid + '/einstellungen/kalender');
+  const snap = await ref.get();
+  let token = snap.exists ? snap.get('token') : '';
+  if (!token || (req.data && req.data.neu)) {
+    token = crypto.randomBytes(24).toString('base64url');
+    await ref.set({token, erstellt: new Date().toISOString()});
+  }
+  return {url: KAL_URL + '?t=' + token};
+});
+
+function kalGleich(a, b) {
+  const x = Buffer.from(String(a)), y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+function kalText(x) { return String(x || '').replace(/\\/g, '\\\\').replace(/([,;])/g, '\\$1').replace(/\r?\n/g, '\\n'); }
+function kalFalten(z) { // lange Zeilen umbrechen (RFC 5545), nach Zeichen statt Bytes, Emojis bleiben ganz
+  const c = Array.from(z), t = [];
+  for (let i = 0; i < c.length; i += 70) t.push((i ? ' ' : '') + c.slice(i, i + 70).join(''));
+  return t.join('\r\n');
+}
+function kalTag(iso, n) { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function kalDatum(iso) { const [y, m, d] = iso.split('-'); return d + '.' + m + '.' + y; }
+
+exports.kalender = onRequest({region: 'europe-west3', timeoutSeconds: 30, memory: '256MiB', maxInstances: 2, invoker: 'public'}, async (req, res) => {
+  const t = String(req.query.t || '');
+  const db = getFirestore();
+  let uid = null;
+  if (t.length >= 20) {
+    for (const u of ERLAUBT) {
+      const d = await db.doc('users/' + u + '/einstellungen/kalender').get();
+      if (d.exists && d.get('token') && kalGleich(d.get('token'), t)) { uid = u; break; }
+    }
+  }
+  if (!uid) { res.status(404).send('Nicht gefunden'); return; }
+  const [aufSnap, volkSnap] = await Promise.all([
+    db.collection('users/' + uid + '/aufgaben').where('done', '==', false).get(),
+    db.collection('users/' + uid + '/voelker').get()
+  ]);
+  const voelker = {};
+  volkSnap.forEach(d => { voelker[d.id] = d.data(); });
+  const heute = new Date().toLocaleDateString('sv-SE', {timeZone: 'Europe/Berlin'});
+  // überfällige offene Aufgaben stehen heute im Kalender, sonst verschwinden sie in der Vergangenheit
+  const termine = {};
+  aufSnap.forEach(d => {
+    const a = d.data();
+    if (!a.datum || !/^\d{4}-\d{2}-\d{2}$/.test(a.datum)) return;
+    const v = a.volkId ? voelker[a.volkId] : null, ort = v ? (v.ort || '') : '';
+    const tag = a.datum < heute ? heute : a.datum;
+    const g = a.autoTyp && KAL_GRUPPEN[a.autoTyp] && ort ? a.autoTyp + '|' + ort + '|' + tag : 'a|' + d.id;
+    (termine[g] = termine[g] || {tag, ort, autoTyp: g.startsWith('a|') ? '' : a.autoTyp, liste: []}).liste.push({a, v, id: d.id});
+  });
+  const stempel = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+  const Z = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Bergwaldhonig//Buzz//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    'X-WR-CALNAME:Buzz – Imkerei', 'X-WR-TIMEZONE:Europe/Berlin', 'REFRESH-INTERVAL;VALUE=DURATION:PT2H', 'X-PUBLISHED-TTL:PT2H'];
+  Object.entries(termine).forEach(([k, g]) => {
+    const dringend = g.liste.some(x => x.a.dringend || (x.a.eskalationAb && heute >= x.a.eskalationAb));
+    const alt = g.liste.map(x => x.a.datum).sort()[0];
+    const ueber = alt < heute ? ' (überfällig seit ' + kalDatum(alt) + ')' : '';
+    let titel, text;
+    if (g.liste.length > 1) {
+      const [icon, eins, viele, verb] = KAL_GRUPPEN[g.autoTyp];
+      const namen = g.liste.map(x => x.v ? x.v.name : '?').sort((a, b) => a.localeCompare(b, 'de', {numeric: true}));
+      titel = icon + ' ' + g.liste.length + ' ' + viele + verb + ' – ' + g.ort;
+      text = namen.join(', ') + '\n\n' + g.liste.map(x => (x.v ? x.v.name + ': ' : '') + x.a.text).join('\n');
+    } else {
+      const {a, v} = g.liste[0];
+      titel = (v ? v.name + ': ' : '') + a.text;
+      text = a.text + (v ? '\nVolk: ' + v.name : '') + (g.ort ? '\nStand: ' + g.ort : '');
+    }
+    titel = (dringend ? '❗ ' : '') + titel + ueber;
+    const uid2 = 'buzz-' + crypto.createHash('sha1').update(k).digest('hex').slice(0, 16) + '@bergwaldhonig';
+    Z.push('BEGIN:VEVENT', 'UID:' + uid2, 'DTSTAMP:' + stempel,
+      'DTSTART;VALUE=DATE:' + g.tag.replace(/-/g, ''), 'DTEND;VALUE=DATE:' + kalTag(g.tag, 1).replace(/-/g, ''),
+      'SUMMARY:' + kalText(titel), 'DESCRIPTION:' + kalText(text), 'TRANSP:TRANSPARENT');
+    if (g.ort) Z.push('LOCATION:' + kalText(g.ort));
+    Z.push('END:VEVENT');
+  });
+  Z.push('END:VCALENDAR');
+  res.set('Content-Type', 'text/calendar; charset=utf-8');
+  res.set('Cache-Control', 'no-cache, no-store');
+  res.send(Z.map(kalFalten).join('\r\n') + '\r\n');
 });
