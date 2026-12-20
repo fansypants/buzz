@@ -334,6 +334,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 .dk-held { display:flex; flex-direction:column; align-items:center; text-align:center; padding:22px 0 10px; }
 .dk-kreis { position:relative; width:112px; height:112px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; background:var(--dk-farbe); transition:background-color .25s; }
 .dk-kreis svg { width:54px; height:54px; }
+.dk-kreis { cursor:pointer; -webkit-tap-highlight-color:transparent; } .dk-kreis:active { transform:scale(.95); }
 .dk-ic { display:none; } .dk-ic-mic { display:flex; }
 .diktat[data-z="bereit"] .dk-kreis { background:transparent; color:var(--dk-farbe); box-shadow:inset 0 0 0 4px var(--dk-farbe); }
 .diktat[data-z="spricht"] .dk-ic-mic, .diktat[data-z="aus"] .dk-ic-mic { display:none; }
@@ -364,7 +365,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 .dk-stimme { font:inherit; font-size:14px; color:var(--text); background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius-sm); padding:6px 8px; max-width:100%; }
 .dk-ende { font:inherit; font-weight:600; padding:12px 20px; border-radius:var(--radius-sm); border:1px solid var(--red); color:var(--red); background:var(--bg2); }
 .diktat, .dk-sperre { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
-.dk-sperre { position:absolute; inset:0; display:flex; align-items:flex-end; justify-content:center; padding-bottom:calc(env(safe-area-inset-bottom) + 132px); }
+.dk-sperre { position:absolute; inset:0; display:flex; align-items:flex-end; justify-content:center; padding-bottom:calc(env(safe-area-inset-bottom) + 165px); }
 .dk-sperre[hidden] { display:none; }
 .dk-entsperren { font:inherit; font-size:14px; padding:12px 18px; border-radius:999px; border:1px solid var(--border); background:var(--bg2); color:var(--text); box-shadow:0 2px 8px rgba(0,0,0,.12); user-select:none; -webkit-user-select:none; touch-action:none; }
 .dk-entsperren.drueckt { background:var(--green-light); }
@@ -787,7 +788,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 <div class="diktat" id="diktat">
   <div class="dk-kopf"><span class="dk-titel">Diktat</span><span class="dk-stand" id="dk-stand"></span></div>
   <div class="dk-held">
-    <div class="dk-kreis" id="dk-dot"><span class="dk-ic dk-ic-mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></span><span class="dk-ic dk-ic-aus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9v2a3 3 0 0 0 5.1 2.1M15 10.5V6a3 3 0 0 0-5.8-1M5.5 11a6.5 6.5 0 0 0 10.6 5M18.4 12.5c.07-.5.1-1 .1-1.5M12 17.5V21M9 21h6M3 3l18 18"/></svg></span><span class="dk-ic dk-ic-spricht"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg></span></div>
+    <div class="dk-kreis" id="dk-dot" role="button" tabindex="0" aria-label="Aufnahme starten oder stoppen" onclick="dkKreis()"><span class="dk-ic dk-ic-mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></span><span class="dk-ic dk-ic-aus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9v2a3 3 0 0 0 5.1 2.1M15 10.5V6a3 3 0 0 0-5.8-1M5.5 11a6.5 6.5 0 0 0 10.6 5M18.4 12.5c.07-.5.1-1 .1-1.5M12 17.5V21M9 21h6M3 3l18 18"/></svg></span><span class="dk-ic dk-ic-spricht"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg></span></div>
     <div class="dk-zustand" id="dk-status">startet …</div>
     <div class="dk-tipp" id="dk-tipp"></div>
     <div class="dk-live" id="dk-live"></div>
@@ -798,6 +799,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
   <div class="dk-fuss">
     <div class="dk-optionen">
       <label class="dk-opt"><input type="checkbox" id="dk-startwort" onchange="dkStartwortSpeichern()"> Startwort „Eintrag“</label>
+      <label class="dk-opt"><input type="checkbox" id="dk-sperre-an" onchange="dkSperreSpeichern()"> Bildschirm sperren</label>
       <label class="dk-opt"><input type="checkbox" id="dk-vorlesen" onchange="dkVorlesenSpeichern()"> Rückfragen vorlesen</label>
       <select class="dk-stimme" id="dk-stimme" onchange="dkStimmeWahl()">
         <option value="Charon">Stimme: Charon (m)</option>
@@ -2877,8 +2879,8 @@ function dkStatus(){
   if(!s.hoert&&!s.spricht&&!s.endet){if(!s.ausAb){s.ausAb=Date.now();setTimeout(dkStatus,1600);}}else s.ausAb=0;
   const aus=s.ausAb&&Date.now()-s.ausAb>=1500,sw=dkStartwort();
   const hoer=s.frageNaechste?['frage','Hört deine Frage','Stell sie jetzt']:!sw?['auf','Nimmt auf','Alles wird eingetragen']
-    :s.modus==='auf'?['auf','Nimmt auf','„Ende“ zum Stoppen']:s.modus==='antwort'?['antwort','Deine Antwort?','Einfach antworten, ohne „Eintrag“']
-    :['bereit','Bereit','Sag „Eintrag“ · oder „Frage …“'];
+    :s.modus==='auf'?['auf','Nimmt auf','„Ende“ sagen oder Kreis antippen']:s.modus==='antwort'?['antwort','Deine Antwort?','Einfach antworten, ohne „Eintrag“']
+    :['bereit','Bereit','Sag „Eintrag“ oder tipp auf den Kreis'];
   const z=s.endet?['ende','Wird abgeschlossen …','']:s.spricht?['spricht','Buzz spricht','Mikro ist kurz aus']
     :aus?['aus',navigator.onLine?'Mikro aus':'Kein Netz',navigator.onLine?'Startet gleich neu …':'Einträge gehen erst mit Netz raus']:hoer;
   dkEl('diktat').dataset.z=z[0];dkEl('dk-status').textContent=z[1];dkEl('dk-tipp').textContent=z[2];
@@ -2912,9 +2914,11 @@ function dkFragenRender(){
 }
 
 /* Sperre gegen Bienen und Stockmeißel: Entsperren nur durch Gedrückthalten, nach 20 s wieder gesperrt */
-function dkSperren(){if(!dk)return;dk.gesperrt=true;dkEl('dk-sperre').hidden=false;}
+const dkSperreAn=()=>dkEl('dk-sperre-an').checked;
+function dkSperren(){if(!dk||!dkSperreAn())return;dk.gesperrt=true;dkEl('dk-sperre').hidden=false;}
 function dkEntsperren(){if(!dk)return;dk.gesperrt=false;dkEl('dk-sperre').hidden=true;dkAktivitaet();}
-function dkAktivitaet(){if(!dk)return;clearTimeout(dk.sperrT);dk.sperrT=setTimeout(dkSperren,20000);}
+function dkAktivitaet(){if(!dk)return;clearTimeout(dk.sperrT);if(dkSperreAn())dk.sperrT=setTimeout(dkSperren,20000);}
+window.dkSperreSpeichern=()=>{try{localStorage.setItem('buzz_dk_sperre',dkSperreAn()?'1':'0');}catch(_){}if(!dk)return;if(dkSperreAn())dkAktivitaet();else{clearTimeout(dk.sperrT);dk.gesperrt=false;dkEl('dk-sperre').hidden=true;}};
 (()=>{
   const b=dkEl('dk-entsperren');if(!b)return;let t=null;
   const ab=()=>{clearTimeout(t);t=null;b.classList.remove('drueckt');};
@@ -2941,9 +2945,10 @@ function dkRecStart(){
     let zw='';
     for(let i=e.resultIndex;i<e.results.length;i++){
       const t=((e.results[i][0]&&e.results[i][0].transcript)||'').trim();if(!t)continue;
-      if(e.results[i].isFinal){if(fertig.has(i))continue;fertig.add(i);dkEingang(t);}else zw+=t+' ';
+      if(e.results[i].isFinal){if(fertig.has(i))continue;fertig.add(i);dkEingang(t);}
+      else{zw+=t+' ';if(dkStartwort()&&s.modus!=='auf'&&!s.frageNaechste&&!DK_FRAGE.test(t)&&dkStartBei(t,true)>=0){s.startZw=true;dkModus('auf');}}
     }
-    dkEl('dk-live').textContent=zw.trim();
+    dkEl('dk-live').textContent=zw.trim()||(s.modus==='warten'&&s.ignoriert?'„'+s.ignoriert+'“':'');
   };
   r.onerror=e=>{if((e.error==='not-allowed'||e.error==='service-not-allowed')&&!s.hatGehoert){alert('Das Mikrofon ist nicht freigegeben.');diktatEnde();}};
   r.onend=()=>{
@@ -2993,11 +2998,16 @@ window.addEventListener('online',dkStatus);window.addEventListener('offline',dkS
 /* Startwort: „Eintrag“ am Satzanfang öffnet, „Ende“ oder „Pause“ am Satzende schließt.
    Was dazwischen gesagt wird, geht an Claude; alles andere (z. B. Gespräch am Stand) wird verworfen.
    Nach einer Rückfrage zählt der nächste Satz auch ohne Startwort als Antwort (20 s lang). */
-const DK_START=/^\s*(?:neuer\s+)?ein\s?trag\b[\s,.:;!?-]*/i,DK_STOPP=/[\s,.;:!?-]*\b(?:ende|pause)[\s.!?]*$/i;
+// Startwort mit typischen Verhörern („Antrag“, „ein Trag“, „Eintragung“ …) am Satzanfang;
+// im Wartezustand zählt „Eintrag“ auch mitten im Satz (die Erkennung hängt oft Gerede davor)
+const DK_START=/^\s*(?:neuer\s+)?(?:ein\s?trag|an\s?trag|in\s?trag|ein\s?träge|ein\s?trägen|eintragung|eintragen)\b[\s,.:;!?-]*/i,
+  DK_START_IRGEND=/(?:^|[\s,.;:!?-])(?:neuer\s+)?ein\s?trag\b[\s,.:;!?-]*/i,DK_STOPP=/[\s,.;:!?-]*\b(?:ende|pause)[\s.!?]*$/i;
 const dkStartwort=()=>dkEl('dk-startwort').checked;
+function dkStartBei(t,irgendwo){let m=t.match(DK_START);if(m)return m[0].length;if(irgendwo&&(m=t.match(DK_START_IRGEND)))return m.index+m[0].length;return -1;}
 const DK_FRAGE=/^\s*frage\b[\s,.:;!?-]*/i,DK_STILLE=120000;
 function dkEingang(t){
   const s=dk;if(!s)return;
+  const startZw=s.startZw;s.startZw=false; // Aufnahme schon beim Zwischenergebnis dieses Satzes gestartet
   // „Frage …“ am Satzanfang: Antwort aus den Daten des Stands, nichts wird eingetragen
   const fq=t.match(DK_FRAGE);
   if(fq||s.frageNaechste){
@@ -3010,9 +3020,9 @@ function dkEingang(t){
   }
   if(!dkStartwort()){dkSenden(t);return;}
   let rest=t,stopp=false;
-  const m=rest.match(DK_START);
-  if(m){rest=rest.slice(m[0].length);if(s.modus!=='auf')dkModus('auf');}
-  else if(s.modus==='warten')return; // ohne Startwort nicht für Buzz
+  const ab=dkStartBei(t,s.modus!=='auf'||startZw);
+  if(ab>=0){rest=t.slice(ab);if(s.modus!=='auf')dkModus('auf');}
+  else if(s.modus==='warten'){s.ignoriert=t;return;} // ohne Startwort nicht für Buzz; angezeigt wird es durchgestrichen
   const e=rest.match(DK_STOPP);
   if(e){rest=rest.slice(0,e.index);stopp=true;}
   if(rest.trim())dkSenden(rest);
@@ -3020,12 +3030,20 @@ function dkEingang(t){
   else if(s.modus==='auf'){clearTimeout(s.stilleT);s.stilleT=setTimeout(()=>{if(dk===s&&s.modus==='auf')dkModus('warten');},DK_STILLE);}
 }
 function dkModus(m){
-  const s=dk;if(!s)return;const vor=s.modus;s.modus=m;clearTimeout(s.antwortT);clearTimeout(s.stilleT);
+  const s=dk;if(!s)return;const vor=s.modus;s.modus=m;s.ignoriert='';if(m!=='warten')dkEl('dk-live').textContent='';clearTimeout(s.antwortT);clearTimeout(s.stilleT);
   if(m==='auf')s.stilleT=setTimeout(()=>{if(dk===s&&s.modus==='auf')dkModus('warten');},DK_STILLE);
   if(m==='antwort')s.antwortT=setTimeout(()=>{if(dk===s&&s.modus==='antwort'){s.modus='warten';dkStatus();}},20000);
   if(vor!==m&&(m==='auf'||vor==='auf'))dkPiep(m==='auf');
   dkStatus();
 }
+// Kreis antippen: Notausgang, wenn die Stimme nicht will (Wind …): Aufnahme an/aus, Mikro aus → neu starten
+window.dkKreis=()=>{
+  const s=dk;if(!s||s.gesperrt||s.endet||s.spricht)return;dkAktivitaet();
+  if(!s.hoert&&!s.aktiv)dkRecStart();
+  if(!dkStartwort())return;
+  clearTimeout(s.frageT);s.frageNaechste=false;
+  dkModus(s.modus==='auf'?'warten':'auf');
+};
 function dkAntwortFenster(){const s=dk;if(s&&dkStartwort()&&s.modus==='warten')dkModus('antwort');}
 // kurzer Ton: aufwärts = nimmt auf, abwärts = wartet wieder
 function dkPiep(auf){
@@ -3379,6 +3397,8 @@ window.diktatStart=(opt)=>{
   dkEl('dk-vorlesen').checked=vl!=='0';
   let sw='1';try{sw=localStorage.getItem('buzz_dk_startwort')||'1';}catch(_){}
   dkEl('dk-startwort').checked=sw!=='0';
+  let sp='0';try{sp=localStorage.getItem('buzz_dk_sperre')||'0';}catch(_){}
+  dkEl('dk-sperre-an').checked=sp==='1';dkEl('dk-sperre').hidden=true;
   let st='Charon';try{st=localStorage.getItem('buzz_dk_stimme')||'Charon';}catch(_){}
   dkEl('dk-stimme').value=[...dkEl('dk-stimme').options].some(o=>o.value===st)?st:'Charon';
   dkEl('diktat').classList.add('open');
