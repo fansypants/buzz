@@ -790,14 +790,20 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js";
 import{getFirestore,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,setDoc as fsSet,deleteDoc as fsDel,updateDoc as fsUpd,serverTimestamp}from"https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
-import{getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut}from"https://www.gstatic.com/firebasejs/11.0.0/firebase-auth.js";
+import{initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence,browserPopupRedirectResolver,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut}from"https://www.gstatic.com/firebasejs/11.0.0/firebase-auth.js";
 const FC={apiKey:"AIzaSyCarmtDfnnMwbQJdo2Ikr4jcgckGTkppLY",authDomain:"buzz-1ed32.firebaseapp.com",projectId:"buzz-1ed32",storageBucket:"buzz-1ed32.firebasestorage.app",messagingSenderId:"1063921787528",appId:"1:1063921787528:web:6f3c587aafc824fae7b53d"};
 const app=initializeApp(FC);
 // Offline: Firestore hält alle Daten zusätzlich lokal (IndexedDB) und schickt Änderungen nach, sobald wieder Netz da ist
 let db;
 try{db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});}
 catch(e){console.warn('Offline-Speicher nicht verfügbar',e);db=getFirestore(app);}
-const auth=getAuth(app);
+// Schneller Start: getAuth() lädt auf Android bei jedem Start das Google-Anmeldefenster (iframe) vor,
+// und Firestore gibt die lokal gespeicherten Daten erst frei, wenn die Anmeldung damit fertig ist.
+// Wer schon angemeldet ist, braucht das Fenster nicht – dann ohne Popup-Helfer starten.
+// Für die Anmeldung selbst (Abgemeldete) bleibt er drin, damit Android das Popup nicht blockiert.
+let _angemeldet=false;try{_angemeldet=localStorage.getItem('buzz_angemeldet')==='1';}catch(_){}
+const _persistenz=[indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence];
+const auth=initializeAuth(app,_angemeldet?{persistence:_persistenz}:{persistence:_persistenz,popupRedirectResolver:browserPopupRedirectResolver});
 const provider=new GoogleAuthProvider();
 let currentUid=null;
 
@@ -826,7 +832,7 @@ window.addEventListener('online',()=>{_netSlow=false;updSync();});
 window.addEventListener('offline',updSync);
 
 // Auth UI
-window.signInWithGoogle=async()=>{try{await signInWithPopup(auth,provider);}catch(e){alert('Anmeldung fehlgeschlagen: '+e.message);}};
+window.signInWithGoogle=async()=>{try{await signInWithPopup(auth,provider,browserPopupRedirectResolver);}catch(e){alert('Anmeldung fehlgeschlagen: '+e.message);}};
 window.doSignOut=async()=>{if(confirm('Wirklich abmelden?')){await signOut(auth);}};
 window.toggleUserMenu=()=>{const b=document.getElementById('logout-btn'),a=document.getElementById('ausw-btn'),bb=document.getElementById('bb-btn');const on=b.style.display!=='inline';b.style.display=on?'inline':'none';a.style.display=on?'inline':'none';bb.style.display=on?'inline':'none';};
 window.openAuswertung=()=>{toggleUserMenu();document.getElementById('view-auswertung').style.display='';renderAuswertung();};
@@ -838,6 +844,7 @@ function stopListeners(){_unsubs.forEach(u=>u());_unsubs=[];}
 
 onAuthStateChanged(auth,user=>{
   if(user){
+    try{localStorage.setItem('buzz_angemeldet','1');}catch(_){}
     currentUid=user.uid;
     // Show app
     document.getElementById('login-screen').style.display='none';
@@ -854,6 +861,9 @@ onAuthStateChanged(auth,user=>{
     document.getElementById('ausw-btn').style.display='none';
     startL();
   } else {
+    try{localStorage.removeItem('buzz_angemeldet');}catch(_){}
+    // ohne Popup-Helfer gestartet, aber nicht (mehr) angemeldet: einmal neu laden, dann mit Helfer zur Anmeldung
+    if(_angemeldet){location.reload();return;}
     currentUid=null;
     stopListeners();
     voelker=[];aufgaben=[];eintraege=[];standorteListe=[];standorteObj={};bezuege=[];
