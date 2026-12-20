@@ -318,15 +318,36 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 .gps-banner .btn-primary { flex:1; font-size:17px; padding:12px 16px; }
 .diktat { position:fixed; inset:0; z-index:2000; background:var(--bg); display:none; flex-direction:column; padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 14px); }
 .diktat.open { display:flex; }
-.dk-kopf { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding-bottom:10px; border-bottom:1px solid var(--border); }
-.dk-titel { font-size:20px; font-weight:650; }
-.dk-stand { font-size:14px; color:var(--text2); }
-.dk-status { display:flex; align-items:center; gap:8px; font-weight:600; font-size:15px; white-space:nowrap; }
-.dk-dot { width:14px; height:14px; border-radius:50%; background:var(--text2); flex:none; }
-.dk-dot.an { background:#3E8A4F; } .dk-dot.wartet { background:#D9A21B; } .dk-dot.aus { background:var(--red); } .dk-dot.spricht { background:var(--green); }
-.dk-anker { font-size:30px; font-weight:700; margin:12px 0 2px; font-variant-numeric:tabular-nums; }
-.dk-live { min-height:22px; color:var(--text2); font-style:italic; font-size:15px; }
+/* Zustand groß und farbig, damit man ihn vom Handy auf der Beute aus sieht:
+   bereit (Honig) · nimmt auf (rot, pulsiert) · Frage/Antwort (rot) · Buzz spricht (blau) · Mikro aus (grau) */
+.diktat { --dk-farbe:var(--green); --dk-hinter:var(--bg); transition:background-color .25s; background:var(--dk-hinter); }
+.diktat[data-z="auf"], .diktat[data-z="frage"], .diktat[data-z="antwort"] { --dk-farbe:var(--red); --dk-hinter:var(--stat-red-bg); }
+.diktat[data-z="spricht"] { --dk-farbe:#2F5E7A; --dk-hinter:#E4EDF2; }
+.diktat[data-z="aus"], .diktat[data-z="ende"] { --dk-farbe:var(--text2); --dk-hinter:var(--stat-gray-bg); }
+@media (prefers-color-scheme: dark) { .diktat[data-z="spricht"] { --dk-farbe:#7FB2CF; --dk-hinter:#1C2A33; }
+  .diktat[data-z="auf"], .diktat[data-z="frage"], .diktat[data-z="antwort"] { --dk-farbe:#E07158; } }
+.diktat[data-z="spricht"] .dk-live { visibility:hidden; }
+.dk-kopf { display:flex; align-items:baseline; gap:8px; padding-bottom:8px; border-bottom:1px solid var(--border); }
+.dk-titel { font-size:15px; font-weight:650; }
+.dk-stand { font-size:15px; color:var(--text2); }
+.dk-stand::before { content:'· '; }
+.dk-held { display:flex; flex-direction:column; align-items:center; text-align:center; padding:22px 0 10px; }
+.dk-kreis { position:relative; width:112px; height:112px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; background:var(--dk-farbe); transition:background-color .25s; }
+.dk-kreis svg { width:54px; height:54px; }
+.dk-ic { display:none; } .dk-ic-mic { display:flex; }
+.diktat[data-z="bereit"] .dk-kreis { background:transparent; color:var(--dk-farbe); box-shadow:inset 0 0 0 4px var(--dk-farbe); }
+.diktat[data-z="spricht"] .dk-ic-mic, .diktat[data-z="aus"] .dk-ic-mic { display:none; }
+.diktat[data-z="spricht"] .dk-ic-spricht, .diktat[data-z="aus"] .dk-ic-aus { display:flex; }
+.diktat[data-z="auf"] .dk-kreis::after, .diktat[data-z="frage"] .dk-kreis::after, .diktat[data-z="antwort"] .dk-kreis::after { content:''; position:absolute; inset:0; border-radius:50%; border:3px solid var(--dk-farbe); animation:dkPuls 1.6s ease-out infinite; }
+@keyframes dkPuls { from { transform:scale(1); opacity:.7; } to { transform:scale(1.45); opacity:0; } }
+@media (prefers-reduced-motion: reduce) { .dk-kreis::after { animation:none !important; } }
+.dk-zustand { margin-top:16px; font-size:30px; font-weight:750; letter-spacing:-.01em; color:var(--dk-farbe); line-height:1.1; }
+.dk-tipp { margin-top:6px; font-size:16px; color:var(--text); opacity:.75; min-height:20px; }
+.dk-live { margin-top:10px; min-height:22px; color:var(--text2); font-style:italic; font-size:16px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .dk-live.wartet { opacity:.45; text-decoration:line-through; }
+.dk-volk { display:flex; align-items:baseline; justify-content:center; gap:8px; padding:6px 0 10px; border-bottom:1px solid var(--border); }
+.dk-volk span { font-size:14px; color:var(--text2); }
+.dk-volk strong { font-size:24px; font-weight:700; font-variant-numeric:tabular-nums; }
 .dk-fragen { margin-top:8px; }
 .dk-frage { display:flex; gap:8px; align-items:flex-start; justify-content:space-between; background:var(--green-light); border-radius:var(--radius-sm); padding:8px 10px; margin-bottom:6px; font-size:15px; }
 .dk-liste { flex:1; overflow-y:auto; margin-top:8px; }
@@ -342,6 +363,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 .dk-optionen { display:flex; flex-direction:column; gap:6px; min-width:0; }
 .dk-stimme { font:inherit; font-size:14px; color:var(--text); background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius-sm); padding:6px 8px; max-width:100%; }
 .dk-ende { font:inherit; font-weight:600; padding:12px 20px; border-radius:var(--radius-sm); border:1px solid var(--red); color:var(--red); background:var(--bg2); }
+.diktat, .dk-sperre { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
 .dk-sperre { position:absolute; inset:0; display:flex; align-items:flex-end; justify-content:center; padding-bottom:calc(env(safe-area-inset-bottom) + 132px); }
 .dk-sperre[hidden] { display:none; }
 .dk-entsperren { font:inherit; font-size:14px; padding:12px 18px; border-radius:999px; border:1px solid var(--border); background:var(--bg2); color:var(--text); box-shadow:0 2px 8px rgba(0,0,0,.12); user-select:none; -webkit-user-select:none; touch-action:none; }
@@ -763,12 +785,14 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 
 <!-- Sprachdiktat (Vollbild während einer Sitzung) -->
 <div class="diktat" id="diktat">
-  <div class="dk-kopf">
-    <div><div class="dk-titel">Diktat</div><div class="dk-stand" id="dk-stand"></div></div>
-    <div class="dk-status"><span class="dk-dot" id="dk-dot"></span><span id="dk-status">startet …</span></div>
+  <div class="dk-kopf"><span class="dk-titel">Diktat</span><span class="dk-stand" id="dk-stand"></span></div>
+  <div class="dk-held">
+    <div class="dk-kreis" id="dk-dot"><span class="dk-ic dk-ic-mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></span><span class="dk-ic dk-ic-aus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9v2a3 3 0 0 0 5.1 2.1M15 10.5V6a3 3 0 0 0-5.8-1M5.5 11a6.5 6.5 0 0 0 10.6 5M18.4 12.5c.07-.5.1-1 .1-1.5M12 17.5V21M9 21h6M3 3l18 18"/></svg></span><span class="dk-ic dk-ic-spricht"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg></span></div>
+    <div class="dk-zustand" id="dk-status">startet …</div>
+    <div class="dk-tipp" id="dk-tipp"></div>
+    <div class="dk-live" id="dk-live"></div>
   </div>
-  <div class="dk-anker" id="dk-anker">–</div>
-  <div class="dk-live" id="dk-live"></div>
+  <div class="dk-volk"><span>Volk</span><strong id="dk-anker">–</strong></div>
   <div class="dk-fragen" id="dk-fragen"></div>
   <div class="dk-liste" id="dk-liste"></div>
   <div class="dk-fuss">
@@ -2849,9 +2873,15 @@ function dkVolk(s,name,stand){if(!name)return null;const st=stand||s.stand;retur
 /* Anzeige */
 function dkStatus(){
   const s=dk;if(!s)return;
-  const sw=dkStartwort(),hoer=s.frageNaechste?['an','hört deine Frage']:!sw?['an','hört zu']:s.modus==='auf'?['an','nimmt auf']:s.modus==='antwort'?['an','wartet auf Antwort']:['wartet','wartet auf „Eintrag“'];
-  const z=s.endet?['','wird abgeschlossen …']:s.spricht?['spricht','spricht …']:s.hoert?hoer:['aus',navigator.onLine?'Mikro aus':'kein Netz'];
-  dkEl('dk-dot').className='dk-dot '+z[0];dkEl('dk-status').textContent=z[1];
+  // Beim Neustart der Spracherkennung ist das Mikro kurz aus: erst nach 1,5 s „Mikro aus“ zeigen, sonst flackert es
+  if(!s.hoert&&!s.spricht&&!s.endet){if(!s.ausAb){s.ausAb=Date.now();setTimeout(dkStatus,1600);}}else s.ausAb=0;
+  const aus=s.ausAb&&Date.now()-s.ausAb>=1500,sw=dkStartwort();
+  const hoer=s.frageNaechste?['frage','Hört deine Frage','Stell sie jetzt']:!sw?['auf','Nimmt auf','Alles wird eingetragen']
+    :s.modus==='auf'?['auf','Nimmt auf','„Ende“ zum Stoppen']:s.modus==='antwort'?['antwort','Deine Antwort?','Einfach antworten, ohne „Eintrag“']
+    :['bereit','Bereit','Sag „Eintrag“ · oder „Frage …“'];
+  const z=s.endet?['ende','Wird abgeschlossen …','']:s.spricht?['spricht','Buzz spricht','Mikro ist kurz aus']
+    :aus?['aus',navigator.onLine?'Mikro aus':'Kein Netz',navigator.onLine?'Startet gleich neu …':'Einträge gehen erst mit Netz raus']:hoer;
+  dkEl('diktat').dataset.z=z[0];dkEl('dk-status').textContent=z[1];dkEl('dk-tipp').textContent=z[2];
   dkEl('dk-live').classList.toggle('wartet',sw&&s.modus==='warten');
 }
 function dkSatz(text){const d=document.createElement('div');d.className='dk-satz';const h=document.createElement('div');h.className='dk-hoer';h.textContent='„'+text+'“';d.append(h);dkEl('dk-liste').prepend(d);return d;}
@@ -2888,8 +2918,13 @@ function dkAktivitaet(){if(!dk)return;clearTimeout(dk.sperrT);dk.sperrT=setTimeo
 (()=>{
   const b=dkEl('dk-entsperren');if(!b)return;let t=null;
   const ab=()=>{clearTimeout(t);t=null;b.classList.remove('drueckt');};
-  b.addEventListener('pointerdown',e=>{e.preventDefault();b.classList.add('drueckt');t=setTimeout(()=>{ab();dkEntsperren();},900);});
-  ['pointerup','pointerleave','pointercancel'].forEach(x=>b.addEventListener(x,ab));
+  // Finger: über Touch-Ereignisse mit preventDefault, sonst markiert Android nach ~0,5 s Text
+  // und bricht das Gedrückthalten ab (pointercancel), bevor die 0,9 s um sind
+  const los=e=>{e.preventDefault();if(t)return;b.classList.add('drueckt');t=setTimeout(()=>{ab();dkEntsperren();try{getSelection().removeAllRanges();}catch(_){}},900);};
+  b.addEventListener('touchstart',los,{passive:false});
+  ['touchend','touchcancel'].forEach(x=>b.addEventListener(x,ab));
+  b.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')los(e);});
+  ['pointerup','pointerleave','pointercancel'].forEach(x=>b.addEventListener(x,e=>{if(e.pointerType!=='touch')ab();}));
   b.addEventListener('contextmenu',e=>e.preventDefault());
   dkEl('diktat').addEventListener('pointerdown',()=>{if(dk&&!dk.gesperrt)dkAktivitaet();});
 })();
