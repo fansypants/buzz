@@ -342,6 +342,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 .dk-optionen { display:flex; flex-direction:column; gap:6px; min-width:0; }
 .dk-stimme { font:inherit; font-size:14px; color:var(--text); background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius-sm); padding:6px 8px; max-width:100%; }
 .dk-ende { font:inherit; font-weight:600; padding:12px 20px; border-radius:var(--radius-sm); border:1px solid var(--red); color:var(--red); background:var(--bg2); }
+.diktat, .dk-sperre { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
 .dk-sperre { position:absolute; inset:0; display:flex; align-items:flex-end; justify-content:center; padding-bottom:calc(env(safe-area-inset-bottom) + 132px); }
 .dk-sperre[hidden] { display:none; }
 .dk-entsperren { font:inherit; font-size:14px; padding:12px 18px; border-radius:999px; border:1px solid var(--border); background:var(--bg2); color:var(--text); box-shadow:0 2px 8px rgba(0,0,0,.12); user-select:none; -webkit-user-select:none; touch-action:none; }
@@ -2888,8 +2889,13 @@ function dkAktivitaet(){if(!dk)return;clearTimeout(dk.sperrT);dk.sperrT=setTimeo
 (()=>{
   const b=dkEl('dk-entsperren');if(!b)return;let t=null;
   const ab=()=>{clearTimeout(t);t=null;b.classList.remove('drueckt');};
-  b.addEventListener('pointerdown',e=>{e.preventDefault();b.classList.add('drueckt');t=setTimeout(()=>{ab();dkEntsperren();},900);});
-  ['pointerup','pointerleave','pointercancel'].forEach(x=>b.addEventListener(x,ab));
+  // Finger: über Touch-Ereignisse mit preventDefault, sonst markiert Android nach ~0,5 s Text
+  // und bricht das Gedrückthalten ab (pointercancel), bevor die 0,9 s um sind
+  const los=e=>{e.preventDefault();if(t)return;b.classList.add('drueckt');t=setTimeout(()=>{ab();dkEntsperren();try{getSelection().removeAllRanges();}catch(_){}},900);};
+  b.addEventListener('touchstart',los,{passive:false});
+  ['touchend','touchcancel'].forEach(x=>b.addEventListener(x,ab));
+  b.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')los(e);});
+  ['pointerup','pointerleave','pointercancel'].forEach(x=>b.addEventListener(x,e=>{if(e.pointerType!=='touch')ab();}));
   b.addEventListener('contextmenu',e=>e.preventDefault());
   dkEl('diktat').addEventListener('pointerdown',()=>{if(dk&&!dk.gesperrt)dkAktivitaet();});
 })();
