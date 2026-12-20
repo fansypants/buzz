@@ -327,13 +327,13 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 @media (prefers-color-scheme: dark) { .diktat[data-z="spricht"] { --dk-farbe:#7FB2CF; --dk-hinter:#1C2A33; }
   .diktat[data-z="auf"], .diktat[data-z="frage"], .diktat[data-z="antwort"] { --dk-farbe:#E07158; } }
 .diktat[data-z="spricht"] .dk-live { visibility:hidden; }
-.dk-kopf { display:flex; align-items:baseline; gap:8px; padding-bottom:8px; border-bottom:1px solid var(--border); }
-.dk-titel { font-size:15px; font-weight:650; }
-.dk-stand { font-size:15px; color:var(--text2); }
-.dk-stand::before { content:'· '; }
-.dk-held { display:flex; flex-direction:column; align-items:center; text-align:center; padding:22px 0 10px; }
-.dk-kreis { position:relative; width:112px; height:112px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; background:var(--dk-farbe); transition:background-color .25s; }
-.dk-kreis svg { width:54px; height:54px; }
+.dk-kopf { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+.dk-titel { font-size:13px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--text2); }
+.dk-stand { font-size:22px; font-weight:700; letter-spacing:-.01em; margin-top:1px; }
+.dk-rund { flex:none; width:46px; height:46px; border-radius:50%; border:1px solid var(--border); background:var(--bg2); color:var(--text); display:flex; align-items:center; justify-content:center; cursor:pointer; }
+.dk-held { display:flex; flex-direction:column; align-items:center; text-align:center; padding:18px 0 8px; }
+.dk-kreis { position:relative; width:128px; height:128px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; background:var(--dk-farbe); transition:background-color .25s; }
+.dk-kreis svg { width:60px; height:60px; }
 .dk-kreis { cursor:pointer; -webkit-tap-highlight-color:transparent; } .dk-kreis:active { transform:scale(.95); }
 .dk-ic { display:none; } .dk-ic-mic { display:flex; }
 .diktat[data-z="bereit"] .dk-kreis { background:transparent; color:var(--dk-farbe); box-shadow:inset 0 0 0 4px var(--dk-farbe); }
@@ -342,32 +342,50 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 .diktat[data-z="auf"] .dk-kreis::after, .diktat[data-z="frage"] .dk-kreis::after, .diktat[data-z="antwort"] .dk-kreis::after { content:''; position:absolute; inset:0; border-radius:50%; border:3px solid var(--dk-farbe); animation:dkPuls 1.6s ease-out infinite; }
 @keyframes dkPuls { from { transform:scale(1); opacity:.7; } to { transform:scale(1.45); opacity:0; } }
 @media (prefers-reduced-motion: reduce) { .dk-kreis::after { animation:none !important; } }
-.dk-zustand { margin-top:16px; font-size:30px; font-weight:750; letter-spacing:-.01em; color:var(--dk-farbe); line-height:1.1; }
-.dk-tipp { margin-top:6px; font-size:16px; color:var(--text); opacity:.75; min-height:20px; }
-.dk-live { margin-top:10px; min-height:22px; color:var(--text2); font-style:italic; font-size:16px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dk-zustand { margin-top:18px; font-size:34px; font-weight:750; letter-spacing:-.01em; color:var(--dk-farbe); line-height:1.1; }
+.dk-tipp { margin-top:6px; font-size:17px; color:var(--text); opacity:.75; min-height:20px; }
+.dk-live { margin-top:10px; min-height:24px; color:var(--text2); font-style:italic; font-size:17px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .dk-live.wartet { opacity:.45; text-decoration:line-through; }
-.dk-volk { display:flex; align-items:baseline; justify-content:center; gap:8px; padding:6px 0 10px; border-bottom:1px solid var(--border); }
-.dk-volk span { font-size:14px; color:var(--text2); }
-.dk-volk strong { font-size:24px; font-weight:700; font-variant-numeric:tabular-nums; }
-.dk-fragen { margin-top:8px; }
-.dk-frage { display:flex; gap:8px; align-items:flex-start; justify-content:space-between; background:var(--green-light); border-radius:var(--radius-sm); padding:8px 10px; margin-bottom:6px; font-size:15px; }
-.dk-liste { flex:1; overflow-y:auto; margin-top:8px; }
-.dk-satz { border-bottom:1px solid var(--border); padding:8px 0; }
-.dk-hoer { color:var(--text2); font-style:italic; font-size:14px; }
-.dk-z { font-size:15px; padding:2px 0; display:flex; gap:8px; justify-content:space-between; align-items:flex-start; }
-.dk-z.frage { color:var(--orange); } .dk-z.fehler { color:var(--red); } .dk-z.leer { color:var(--text2); font-size:13px; }
+.dk-volk { align-self:center; display:flex; align-items:baseline; gap:10px; padding:6px 18px; margin:2px 0 12px; border-radius:999px; background:var(--bg2); border:1px solid var(--border); }
+.dk-volk span { font-size:15px; color:var(--text2); }
+.dk-volk strong { font-size:26px; font-weight:750; font-variant-numeric:tabular-nums; }
+.dk-fragen { }
+.dk-frage { display:flex; gap:10px; align-items:center; justify-content:space-between; background:var(--stat-amber-bg); border:1px solid var(--border); border-radius:14px; padding:10px 12px; margin-bottom:8px; font-size:17px; line-height:1.35; }
+.dk-liste { flex:1; overflow-y:auto; margin:0 -2px; padding:0 2px; }
+.dk-satz { background:var(--bg2); border:1px solid var(--border); border-radius:14px; padding:10px 12px; margin-bottom:8px; }
+.dk-hoer { color:var(--text2); font-style:italic; font-size:14px; margin-bottom:3px; }
+.dk-z { font-size:17px; line-height:1.35; padding:3px 0; display:flex; gap:10px; justify-content:space-between; align-items:center; }
+.dk-z.frage { color:var(--orange); } .dk-z.fehler { color:var(--red); } .dk-z.leer { color:var(--text2); font-size:14px; }
 .dk-z.weg { text-decoration:line-through; color:var(--text2); }
 .dk-z.antwort { color:#2F5E7A; }
-.dk-z button, .dk-frage button { flex:none; }
-.dk-fuss { display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:10px; border-top:1px solid var(--border); }
-.dk-opt { display:flex; align-items:center; gap:6px; font-size:14px; color:var(--text2); }
-.dk-optionen { display:flex; flex-direction:column; gap:6px; min-width:0; }
-.dk-stimme { font:inherit; font-size:14px; color:var(--text); background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius-sm); padding:6px 8px; max-width:100%; }
-.dk-ende { font:inherit; font-weight:600; padding:12px 20px; border-radius:var(--radius-sm); border:1px solid var(--red); color:var(--red); background:var(--bg2); }
+@media (prefers-color-scheme: dark) { .dk-z.antwort { color:#7FB2CF; } }
+.dk-z button, .dk-frage button { flex:none; font:inherit; font-size:13px; padding:5px 11px; border-radius:999px; border:1px solid var(--border); background:var(--bg); color:var(--text); }
+.dk-fuss { padding-top:10px; }
+.dk-ende { width:100%; font:inherit; font-size:18px; font-weight:650; padding:15px; border-radius:16px; border:none; color:#fff; background:var(--text); }
+@media (prefers-color-scheme: dark) { .dk-ende { color:var(--bg); } }
+.dk-blatt { position:absolute; inset:0; z-index:5; background:rgba(0,0,0,.35); display:flex; align-items:flex-end; }
+.dk-blatt[hidden] { display:none; }
+.dk-blatt-innen { width:100%; background:var(--bg); border-radius:22px 22px 0 0; padding:18px 18px calc(env(safe-area-inset-bottom) + 18px); box-shadow:0 -8px 30px rgba(0,0,0,.18); }
+.dk-blatt-titel { font-size:20px; font-weight:700; margin-bottom:6px; }
+.dk-schalter, .dk-einst { display:flex; justify-content:space-between; align-items:center; gap:14px; padding:13px 0; border-bottom:1px solid var(--border); font-size:17px; }
+.dk-einst { flex-wrap:wrap; }
+.dk-schalter small, .dk-einst small { display:block; font-size:13px; color:var(--text2); margin-top:2px; }
+.dk-schalter input { position:absolute; opacity:0; pointer-events:none; }
+.dk-schalter i { flex:none; position:relative; width:50px; height:30px; border-radius:15px; background:var(--border); transition:background .2s; }
+.dk-schalter i::after { content:''; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.25); transition:transform .2s; }
+.dk-schalter input:checked + i { background:var(--green); }
+.dk-schalter input:checked + i::after { transform:translateX(20px); }
+.dk-segment { display:flex; width:100%; background:var(--bg2); border:1px solid var(--border); border-radius:12px; padding:3px; gap:3px; }
+.dk-segment label { flex:1; }
+.dk-segment input { position:absolute; opacity:0; pointer-events:none; }
+.dk-segment b { display:block; text-align:center; font-weight:600; font-size:15px; padding:9px 4px; border-radius:9px; color:var(--text2); }
+.dk-segment input:checked + b { background:var(--bg); color:var(--text); box-shadow:0 1px 3px rgba(0,0,0,.12); }
+.dk-stimme { font:inherit; font-size:16px; color:var(--text); background:var(--bg2); border:1px solid var(--border); border-radius:10px; padding:8px 10px; }
+.dk-fertig { width:100%; margin-top:16px; font:inherit; font-size:17px; font-weight:650; padding:14px; border-radius:14px; border:none; background:var(--green); color:#fff; }
 .diktat, .dk-sperre { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
-.dk-sperre { position:absolute; inset:0; display:flex; align-items:flex-end; justify-content:center; padding-bottom:calc(env(safe-area-inset-bottom) + 165px); }
+.dk-sperre { position:absolute; inset:0; display:flex; align-items:flex-end; justify-content:center; padding-bottom:calc(env(safe-area-inset-bottom) + 96px); }
 .dk-sperre[hidden] { display:none; }
-.dk-entsperren { font:inherit; font-size:14px; padding:12px 18px; border-radius:999px; border:1px solid var(--border); background:var(--bg2); color:var(--text); box-shadow:0 2px 8px rgba(0,0,0,.12); user-select:none; -webkit-user-select:none; touch-action:none; }
+.dk-entsperren { font:inherit; font-size:16px; padding:14px 22px; border-radius:999px; border:1px solid var(--border); background:var(--bg2); color:var(--text); box-shadow:0 2px 8px rgba(0,0,0,.12); user-select:none; -webkit-user-select:none; touch-action:none; }
 .dk-entsperren.drueckt { background:var(--green-light); }
 </style>
 </head>
@@ -786,7 +804,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 
 <!-- Sprachdiktat (Vollbild während einer Sitzung) -->
 <div class="diktat" id="diktat">
-  <div class="dk-kopf"><span class="dk-titel">Diktat</span><span class="dk-stand" id="dk-stand"></span></div>
+  <div class="dk-kopf"><div><div class="dk-titel">Diktat</div><div class="dk-stand" id="dk-stand"></div></div><button class="dk-rund" onclick="dkEinstellungen(true)" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
   <div class="dk-held">
     <div class="dk-kreis" id="dk-dot" role="button" tabindex="0" aria-label="Aufnahme starten oder stoppen" onclick="dkKreis()"><span class="dk-ic dk-ic-mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></span><span class="dk-ic dk-ic-aus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9v2a3 3 0 0 0 5.1 2.1M15 10.5V6a3 3 0 0 0-5.8-1M5.5 11a6.5 6.5 0 0 0 10.6 5M18.4 12.5c.07-.5.1-1 .1-1.5M12 17.5V21M9 21h6M3 3l18 18"/></svg></span><span class="dk-ic dk-ic-spricht"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg></span></div>
     <div class="dk-zustand" id="dk-status">startet …</div>
@@ -796,20 +814,25 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
   <div class="dk-volk"><span>Volk</span><strong id="dk-anker">–</strong></div>
   <div class="dk-fragen" id="dk-fragen"></div>
   <div class="dk-liste" id="dk-liste"></div>
-  <div class="dk-fuss">
-    <div class="dk-optionen">
-      <label class="dk-opt"><input type="checkbox" id="dk-startwort" onchange="dkStartwortSpeichern()"> Startwort „Eintrag“</label>
-      <label class="dk-opt"><input type="checkbox" id="dk-sperre-an" onchange="dkSperreSpeichern()"> Bildschirm sperren</label>
-      <label class="dk-opt"><input type="checkbox" id="dk-vorlesen" onchange="dkVorlesenSpeichern()"> Rückfragen vorlesen</label>
-      <select class="dk-stimme" id="dk-stimme" onchange="dkStimmeWahl()">
-        <option value="Charon">Stimme: Charon (m)</option>
-        <option value="Kore">Stimme: Kore (w)</option>
-        <option value="Puck">Stimme: Puck (m)</option>
-        <option value="Aoede">Stimme: Aoede (w)</option>
-        <option value="handy">Stimme: Handy</option>
-      </select>
+  <div class="dk-fuss"><button class="dk-ende" onclick="diktatEnde()">Beenden</button></div>
+  <div class="dk-blatt" id="dk-blatt" hidden onclick="if(event.target===this)dkEinstellungen(false)">
+    <div class="dk-blatt-innen">
+      <div class="dk-blatt-titel">Einstellungen</div>
+      <label class="dk-schalter"><span>Startwort „Eintrag“<small>Nur aufnehmen, was nach „Eintrag“ kommt</small></span><input type="checkbox" id="dk-startwort" onchange="dkStartwortSpeichern()"><i></i></label>
+      <label class="dk-schalter"><span>Rückfragen vorlesen</span><input type="checkbox" id="dk-vorlesen" onchange="dkVorlesenSpeichern()"><i></i></label>
+      <label class="dk-schalter"><span>Bildschirm sperren<small>Gegen versehentliches Antippen</small></span><input type="checkbox" id="dk-sperre-an" onchange="dkSperreSpeichern()"><i></i></label>
+      <div class="dk-einst"><span>Bestätigung nach „Ende“<small id="dk-best-tipp"></small></span>
+        <div class="dk-segment"><label><input type="radio" name="dk-best" value="ausf" onchange="dkBestSpeichern()"><b>Ausführlich</b></label><label><input type="radio" name="dk-best" value="kurz" onchange="dkBestSpeichern()"><b>Kurz</b></label><label><input type="radio" name="dk-best" value="aus" onchange="dkBestSpeichern()"><b>Aus</b></label></div></div>
+      <div class="dk-einst"><span>Stimme</span>
+        <select class="dk-stimme" id="dk-stimme" onchange="dkStimmeWahl()">
+          <option value="Charon">Charon (m)</option>
+          <option value="Kore">Kore (w)</option>
+          <option value="Puck">Puck (m)</option>
+          <option value="Aoede">Aoede (w)</option>
+          <option value="handy">Handy-Stimme</option>
+        </select></div>
+      <button class="dk-fertig" onclick="dkEinstellungen(false)">Fertig</button>
     </div>
-    <button class="dk-ende" onclick="diktatEnde()">Beenden</button>
   </div>
   <div class="dk-sperre" id="dk-sperre" hidden><button class="dk-entsperren" id="dk-entsperren">Gedrückt halten zum Entsperren</button></div>
 </div>
@@ -2894,7 +2917,7 @@ function dkZeile(satz,art,text,it){
     const b=document.createElement('button');b.className='btn-sm';b.textContent='rückgängig';
     b.onclick=async()=>{const u=it.undo;if(!u)return;it.undo=null;b.disabled=true;try{await u();it.weg();}catch(e){it.undo=u;b.disabled=false;alert('Rückgängig ging nicht: '+(e.message||e));}dkAktivitaet();};
     z.append(b);
-    it.weg=()=>{z.classList.add('weg');b.remove();};
+    it.weg=()=>{it.zurueck=true;z.classList.add('weg');b.remove();};
   }
   satz.append(z);return z;
 }
@@ -3034,6 +3057,7 @@ function dkModus(m){
   if(m==='auf')s.stilleT=setTimeout(()=>{if(dk===s&&s.modus==='auf')dkModus('warten');},DK_STILLE);
   if(m==='antwort')s.antwortT=setTimeout(()=>{if(dk===s&&s.modus==='antwort'){s.modus='warten';dkStatus();}},20000);
   if(vor!==m&&(m==='auf'||vor==='auf'))dkPiep(m==='auf');
+  if(vor==='auf'&&m==='warten')dkBlockEnde(s);
   dkStatus();
 }
 // Kreis antippen: Notausgang, wenn die Stimme nicht will (Wind …): Aufnahme an/aus, Mikro aus → neu starten
@@ -3092,7 +3116,7 @@ function dkFrage(q){
 /* Satz für Satz an Claude, der Reihe nach (der Anker hängt vom vorigen Satz ab) */
 function dkSenden(text){
   const s=dk;text=String(text||'').trim();if(!s||!text||s.endet)return;
-  const satz=dkSatz(text);
+  const satz=dkSatz(text);s.blockGesendet=(s.blockGesendet||0)+1;
   s.kette=s.kette.then(()=>dkVerarbeite(s,text,satz)).catch(e=>console.error('Diktat',e));
 }
 async function dkVerarbeite(s,text,satz){
@@ -3119,9 +3143,10 @@ async function dkAnwenden(s,satz,d){
   let n=0;
   for(const a of (e.aktionen||[])){
     try{
-      const r=await dkAktion(s,a,fragen,ansagen);if(!r)continue;
+      const vorA=ansagen.length,r=await dkAktion(s,a,fragen,ansagen);if(!r)continue;
       const ab=r.a||a,it={id:'a'+(++s.nr),typ:ab.typ,volk:ab.volk||'',a:ab,undo:r.undo};
       s.letzte.push(it);dkZeile(satz,'ok',r.text,it);n++;
+      (s.block=s.block||[]).push({text:r.text,it,angesagt:ansagen.length>vorA});
     }catch(err){dkZeile(satz,'fehler',(a.typ||'?')+': '+(err.message||err));console.error('Diktat',a,err);}
   }
   const vorher=s.aktuellesVolk;
@@ -3132,7 +3157,32 @@ async function dkAnwenden(s,satz,d){
   if(!n&&!neu.length)dkZeile(satz,'leer',s.aktuellesVolk&&s.aktuellesVolk!==vorher?'weiter mit '+s.aktuellesVolk:'–');
   dkFragenRender();
   const sag=[...ansagen,...neu.map(f=>f.text)];
+  if(neu.length)s.blockFragen=(s.blockFragen||0)+neu.length;
   if(sag.length&&dk===s)dkSprich(sag.join('. '),neu.length>0);
+  if(!dkStartwort())dkBestaetigen(s,true); // ohne Startwort gibt es kein „Ende“: nach jedem Satz bestätigen
+}
+
+/* Bestätigung nach „Ende“ (bzw. Kreis antippen, Stille): kurz = nur die Völker, ausführlich = was eingetragen wurde.
+   Was schon laut angesagt wurde (neues Volk, tot …) und Rückgängiggemachtes wird nicht wiederholt. */
+function dkBest(){const r=document.querySelector('input[name="dk-best"]:checked');return r?r.value:'ausf';}
+const DK_BEST_TIPP={ausf:'Liest vor, was eingetragen wurde',kurz:'Sagt nur die Völker',aus:'Nur Rückfragen und Wichtiges'};
+window.dkEinstellungen=auf=>{if(!dk)return;dkEl('dk-blatt').hidden=!auf;dkAktivitaet();};
+window.dkBestSpeichern=()=>{try{localStorage.setItem('buzz_dk_best',dkBest());}catch(_){}dkEl('dk-best-tipp').textContent=DK_BEST_TIPP[dkBest()];};
+function dkBlockEnde(s){s.kette=s.kette.then(()=>dkBestaetigen(s)).catch(e=>console.error('Diktat',e));}
+function dkBestaetigen(s,frei){
+  if(dk!==s)return;
+  const b=(s.block||[]).filter(x=>!x.it.zurueck),gesendet=s.blockGesendet||0,fragen=s.blockFragen||0;
+  s.block=[];s.blockGesendet=0;s.blockFragen=0;
+  const art=dkBest();if(art==='aus'||!gesendet)return;
+  const neu=b.filter(x=>!x.angesagt);
+  if(!b.length){if(!fragen&&!frei)dkSprich('Nichts eingetragen');return;}
+  if(!neu.length)return;
+  if(art==='kurz'){
+    const namen=[...new Set(neu.map(x=>x.text.split(/ · | → /)[0].replace(/\s*\(.*?\)/g,'').trim()).filter(Boolean))];
+    dkSprich(namen.length>1?namen.slice(0,-1).join(', ')+' und '+namen[namen.length-1]:namen[0]);
+  }else{
+    dkSprich(neu.map(x=>x.text.replace(/\s*\(\d+\)/g,'').replace(/ · /g,', ').replace(/ → zu /g,' zu ').replace(/\/Tag/g,' pro Tag').replace(/[„“()]/g,'')).join('. '));
+  }
 }
 
 /* Durchsicht: pro Sitzung und Volk ein Eintrag, spätere Angaben ergänzen ihn */
@@ -3395,6 +3445,9 @@ window.diktatStart=(opt)=>{
   dkEl('dk-stand').textContent=activeStandort;dkEl('dk-anker').textContent='–';dkEl('dk-live').textContent='';dkEl('dk-liste').innerHTML='';dkFragenRender();
   let vl='1';try{vl=localStorage.getItem('buzz_dk_vorlesen')||'1';}catch(_){}
   dkEl('dk-vorlesen').checked=vl!=='0';
+  let be='ausf';try{be=localStorage.getItem('buzz_dk_best')||'ausf';}catch(_){}
+  (document.querySelector('input[name="dk-best"][value="'+be+'"]')||document.querySelector('input[name="dk-best"][value="ausf"]')).checked=true;
+  dkEl('dk-best-tipp').textContent=DK_BEST_TIPP[dkBest()];dkEl('dk-blatt').hidden=true;
   let sw='1';try{sw=localStorage.getItem('buzz_dk_startwort')||'1';}catch(_){}
   dkEl('dk-startwort').checked=sw!=='0';
   let sp='0';try{sp=localStorage.getItem('buzz_dk_sperre')||'0';}catch(_){}
@@ -3430,7 +3483,7 @@ window.diktatEnde=async()=>{
 
 window.addEventListener('popstate', (e) => {
   // Während einer Diktat-Sitzung beendet nur „Beenden“ das Diktat
-  if(dk){history.pushState(null,'',location.href);return;}
+  if(dk){history.pushState(null,'',location.href);dkEl('dk-blatt').hidden=true;return;}
   // First check if any modal is open - close it
   const openModalEl=document.querySelector('.modal-overlay.open');
   if(openModalEl){openModalEl.classList.remove('open');history.pushState(null,'',location.href);return;}
