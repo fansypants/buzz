@@ -32,6 +32,8 @@ body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; backg
 #sync-bar { position:fixed; top:0; left:0; right:0; z-index:1000; height:3px; background:var(--green); transform:scaleX(0); transform-origin:left; transition:transform 0.3s; }
 #sync-bar.syncing { transform:scaleX(0.7); }
 #sync-bar.done { transform:scaleX(1); }
+#neu-hinweis { position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 84px); transform:translateX(-50%); z-index:90; font:inherit; font-size:14px; white-space:nowrap; padding:9px 16px; border-radius:20px; border:1px solid var(--border); background:var(--bg); color:var(--text); box-shadow:0 2px 10px rgba(0,0,0,.15); cursor:pointer; }
+#neu-hinweis[hidden] { display:none; }
 #sync-indicator { position:fixed; top:8px; right:12px; z-index:1001; font-size:12px; color:var(--text2); display:flex; align-items:center; gap:4px; }
 .sync-dot { width:6px; height:6px; border-radius:50%; background:var(--green); }
 .sync-dot.offline { background:#FF9500; }
@@ -188,7 +190,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 @page quer { size:A4 landscape; margin:12mm 12mm; }
 @media print {
   body { background:#fff !important; color:#000 !important; }
-  .app, .fab, .overlay, .sheet, .modal-overlay, #sync-bar, #sync-indicator, #view-bestandsbuch, #dl-btn { display:none !important; }
+  .app, .fab, .overlay, .sheet, .modal-overlay, #neu-hinweis, #sync-bar, #sync-indicator, #view-bestandsbuch, #dl-btn { display:none !important; }
   #print-area { display:block !important; padding:0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; }
   @page { margin:16mm 14mm; }
   .pr-h1 { font-size:19pt; font-weight:700; letter-spacing:-0.01em; margin-bottom:2mm; }
@@ -408,6 +410,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 </div>
 <div id="loading"><div class="bee-anim">🐝</div><p id="lmsg">Daten werden geladen…</p><p id="lhint" style="font-size:12px;color:#aaa;display:none;">Prüfe die Firestore-Regeln</p></div>
 <div id="sync-bar"></div>
+<button id="neu-hinweis" hidden onclick="location.reload()">Neue Version von Buzz · neu laden</button>
 <div id="sync-indicator"><div class="sync-dot" id="sync-dot"></div><span id="sync-label">Verbunden</span></div>
 <div class="app" style="display:none;">
 <div id="view-bestandsbuch" style="display:none;position:fixed;inset:0;z-index:500;background:var(--bg);overflow-y:auto;">
@@ -894,10 +897,11 @@ function stopListeners(){_unsubs.forEach(u=>u());_unsubs=[];}
 onAuthStateChanged(auth,user=>{
   if(user){
     try{localStorage.setItem('buzz_angemeldet','1');}catch(_){}
+    if(_ausSb&&currentUid!==user.uid){_ausSb=false;voelker=[];voelkerAlle=[];aufgaben=[];eintraege=[];standorteListe=[];standorteObj={};bezuege=[];sbLoeschen();}
     currentUid=user.uid;
     // Show app
     document.getElementById('login-screen').style.display='none';
-    document.getElementById('loading').style.display='flex';
+    if(!_ausSb)document.getElementById('loading').style.display='flex';
     document.querySelector('.app').style.display='';
     document.getElementById('dl-btn').style.display='';
     // User bar
@@ -912,8 +916,8 @@ onAuthStateChanged(auth,user=>{
   } else {
     try{localStorage.removeItem('buzz_angemeldet');}catch(_){}
     // ohne Popup-Helfer gestartet, aber nicht (mehr) angemeldet: einmal neu laden, dann mit Helfer zur Anmeldung
-    if(_angemeldet){location.reload();return;}
-    currentUid=null;
+    if(_angemeldet){Promise.race([sbLoeschen(),new Promise(r=>setTimeout(r,800))]).finally(()=>location.reload());return;}
+    sbLoeschen();currentUid=null;
     stopListeners();
     voelker=[];aufgaben=[];eintraege=[];standorteListe=[];standorteObj={};bezuege=[];
     activeStandort=null;activeVolkId=null;
@@ -983,16 +987,50 @@ function today(){return new Date().toISOString().split('T')[0];}
 function setSS(s){const dot=document.getElementById('sync-dot'),lbl=document.getElementById('sync-label'),bar=document.getElementById('sync-bar');if(s==='ok'&&(_pending||!navigator.onLine))s=(navigator.onLine&&!_netSlow)?'syncing':'offline';if(s==='offline'){dot.className='sync-dot offline';lbl.textContent=_pending?'Offline · '+_pending+' ausstehend':'Offline';bar.className='';return;}if(s==='syncing'){dot.className='sync-dot';lbl.textContent='Sync…';bar.className='syncing';}else if(s==='ok'){dot.className='sync-dot';lbl.textContent='Verbunden';bar.className='done';setTimeout(()=>bar.className='',600);}else{dot.className='sync-dot offline';lbl.textContent='Offline';}}
 function hideL(){document.getElementById('loading').style.display='none';}
 
+/* Schnellstart: Kopie der Daten in einer eigenen kleinen IndexedDB. Firestore gibt auch lokale Daten erst frei, wenn die
+   Anmeldung online geprüft ist; die Kopie zeigt Buzz sofort, die echten Daten ersetzen sie, sobald sie da sind. */
+let _ausSb=false,_live=false,_liveOk;const _liveDa=new Promise(r=>_liveOk=r);
+let _sbT=null;
+function sbStore(modus,f){
+  return new Promise((ok,nein)=>{
+    const o=indexedDB.open('buzz-schnellstart',1);
+    o.onupgradeneeded=()=>o.result.createObjectStore('k');o.onerror=()=>nein(o.error);
+    o.onsuccess=()=>{const d=o.result;try{const t=d.transaction('k',modus),r=f(t.objectStore('k'));
+      t.oncomplete=()=>{d.close();ok(r.result);};t.onerror=t.onabort=()=>{d.close();nein(t.error);};}catch(e){d.close();nein(e);}};
+  });
+}
+function sbSpeichern(){
+  clearTimeout(_sbT);_sbT=null;if(!_live||!currentUid)return;
+  try{sbStore('readwrite',k=>k.put({uid:currentUid,standorte:Object.values(standorteObj),voelker:voelkerAlle,aufgaben,eintraege,bezuege},'daten')).catch(e=>console.warn('Schnellstart',e));}catch(e){console.warn('Schnellstart',e);}
+}
+function sbBald(){clearTimeout(_sbT);_sbT=setTimeout(sbSpeichern,1500);}
+function sbLoeschen(){clearTimeout(_sbT);_sbT=null;_live=false;return sbStore('readwrite',k=>k.delete('daten')).catch(()=>{});}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&_sbT)sbSpeichern();});
+if(_angemeldet)sbStore('readonly',k=>k.get('daten')).then(d=>{
+  if(!d||!d.uid||_da.size||(currentUid&&currentUid!==d.uid))return; // echte Daten waren schneller
+  _ausSb=true;currentUid=d.uid;
+  setzStandorte(d.standorte||[]);setzVoelker(d.voelker||[]);aufgaben=d.aufgaben||[];eintraege=d.eintraege||[];bezuege=d.bezuege||[];
+  document.querySelector('.app').style.display='';hideL();setSS('syncing');renderAll();
+}).catch(e=>console.warn('Schnellstart',e));
+function setzStandorte(l){standorteListe=l.map(x=>x.name);standorteObj={};l.forEach(x=>{standorteObj[x.name]=x;});}
+function setzVoelker(l){voelkerAlle=l;voelker=l.filter(v=>!v.archiviert);}
+
+const _da=new Set(); // welche der vier Sammlungen schon da sind
 function startL(){
-  stopListeners();
-  let n=0;const c=()=>{n++;if(n>=4){hideL();renderAll();}};
-  setTimeout(()=>{hideL();if(!n)setSS('offline');},8000);
-  setTimeout(()=>{if(!n){document.getElementById('lmsg').textContent='Verbindung langsam…';document.getElementById('lhint').style.display='block';}},4000);
-  _unsubs.push(onSnapshot(uc('standorte'),s=>{standorteListe=s.docs.map(d=>d.data().name);standorteObj={};s.docs.forEach(d=>{standorteObj[d.data().name]=d.data();});c();if(n>=4)renderAll();},e=>{console.error(e);c();}));
-  _unsubs.push(onSnapshot(uc('voelker'),s=>{voelkerAlle=s.docs.map(d=>({id:d.id,...d.data()}));voelker=voelkerAlle.filter(v=>!v.archiviert);c();setSS('ok');if(n>=4)renderAll();},e=>{console.error(e);c();setSS('offline');}));
-  _unsubs.push(onSnapshot(uc('aufgaben'),s=>{aufgaben=s.docs.map(d=>({id:d.id,...d.data()}));c();if(n>=4){renderAufgaben();if(activeVolkId)renderTL();}},e=>{console.error(e);c();}));
-  _unsubs.push(onSnapshot(uc('arzneimittel'),s=>{bezuege=s.docs.map(d=>({id:d.id,...d.data()}));if(document.getElementById('view-bestandsbuch').style.display!=='none')renderBestandsbuch();},e=>console.error('Bestandsbuch',e)));
-  _unsubs.push(onSnapshot(uc('eintraege'),s=>{eintraege=s.docs.map(d=>({id:d.id,...d.data()}));c();if(n>=4){if(activeVolkId)renderTL();else if(!activeStandort)renderStandorte();}},e=>{console.error(e);c();}));
+  stopListeners();_da.clear();_live=false;
+  let fehler=false;
+  const c=name=>{_da.add(name);if(_da.size<4)return;hideL();if(!fehler){_live=true;_ausSb=false;_liveOk();sbBald();}renderAll();};
+  const err=name=>e=>{console.error(e);fehler=true;if(name==='voelker')setSS('offline');c(name);};
+  // Leere Antwort nur aus dem lokalen Speicher (z. B. vom Handy geleert), Schnellstart hat aber Daten: auf den Server warten
+  const leer=(name,s)=>_ausSb&&!_da.has(name)&&s.empty&&s.metadata.fromCache;
+  const mitId=s=>s.docs.map(d=>({id:d.id,...d.data()}));
+  setTimeout(()=>{hideL();if(!_da.size)setSS('offline');},8000);
+  setTimeout(()=>{if(!_da.size){document.getElementById('lmsg').textContent='Verbindung langsam…';document.getElementById('lhint').style.display='block';}},4000);
+  _unsubs.push(onSnapshot(uc('standorte'),s=>{if(leer('standorte',s))return;setzStandorte(s.docs.map(d=>d.data()));c('standorte');},err('standorte')));
+  _unsubs.push(onSnapshot(uc('voelker'),s=>{if(leer('voelker',s))return;setzVoelker(mitId(s));setSS('ok');c('voelker');},err('voelker')));
+  _unsubs.push(onSnapshot(uc('aufgaben'),s=>{if(leer('aufgaben',s))return;aufgaben=mitId(s);c('aufgaben');},err('aufgaben')));
+  _unsubs.push(onSnapshot(uc('arzneimittel'),s=>{bezuege=mitId(s);if(_live)sbBald();if(document.getElementById('view-bestandsbuch').style.display!=='none')renderBestandsbuch();},e=>console.error('Bestandsbuch',e)));
+  _unsubs.push(onSnapshot(uc('eintraege'),s=>{if(leer('eintraege',s))return;eintraege=mitId(s);c('eintraege');},err('eintraege')));
 }
 
 function vn(id){const v=voelker.find(v=>v.id===id);return v?v.name:'';}
@@ -2886,7 +2924,7 @@ const dkEl=id=>document.getElementById(id);
 async function dkFn(){
   // erst beim Diktat laden: die App startet weiter ohne Netz
   if(!_dkCall){const m=await import('https://www.gstatic.com/firebasejs/11.0.0/firebase-functions.js'),f=m.getFunctions(app,'europe-west3');
-    _dkCall={diktat:m.httpsCallable(f,'diktat',{timeout:60000}),sprich:m.httpsCallable(f,'sprich',{timeout:20000}),frage:m.httpsCallable(f,'frage',{timeout:60000}),kalenderLink:m.httpsCallable(f,'kalenderLink',{timeout:20000})};}
+    _dkCall={diktat:m.httpsCallable(f,'diktat',{timeout:25000}),sprich:m.httpsCallable(f,'sprich',{timeout:20000}),frage:m.httpsCallable(f,'frage',{timeout:60000}),kalenderLink:m.httpsCallable(f,'kalenderLink',{timeout:20000})};}
   return _dkCall;
 }
 // „SO 2b“ vorlesen als „Südost 2 b“
@@ -2902,10 +2940,10 @@ function dkStatus(){
   if(!s.hoert&&!s.spricht&&!s.endet){if(!s.ausAb){s.ausAb=Date.now();setTimeout(dkStatus,1600);}}else s.ausAb=0;
   const aus=s.ausAb&&Date.now()-s.ausAb>=1500,sw=dkStartwort();
   const hoer=s.frageNaechste?['frage','Hört deine Frage','Stell sie jetzt']:!sw?['auf','Nimmt auf','Alles wird eingetragen']
-    :s.modus==='auf'?['auf','Nimmt auf','„Ende“ sagen oder Kreis antippen']:s.modus==='antwort'?['antwort','Deine Antwort?','Einfach antworten, ohne „Eintrag“']
+    :s.stoppt?['auf','Moment …','Letzter Satz wird noch erkannt']:s.modus==='auf'?['auf','Nimmt auf','„Ende“ sagen oder Kreis antippen']:s.modus==='antwort'?['antwort','Deine Antwort?','Einfach antworten, ohne „Eintrag“']
     :['bereit','Bereit','Sag „Eintrag“ oder tipp auf den Kreis'];
-  const z=s.endet?['ende','Wird abgeschlossen …','']:s.spricht?['spricht','Buzz spricht','Mikro ist kurz aus']
-    :aus?['aus',navigator.onLine?'Mikro aus':'Kein Netz',navigator.onLine?'Startet gleich neu …':'Einträge gehen erst mit Netz raus']:hoer;
+  const z=s.endet?['ende','Wird abgeschlossen …','']:s.spricht?['spricht','Buzz spricht','Kreis antippen zum Überspringen']
+    :aus?['aus',navigator.onLine?'Mikro aus':'Kein Netz',navigator.onLine?(s.recFehler==='audio-capture'?'Benutzt gerade eine andere App das Mikro?':s.recFehler==='network'?'Netz zu schwach für die Spracherkennung':'Startet gleich neu …'):'Einträge gehen erst mit Netz raus']:hoer;
   dkEl('diktat').dataset.z=z[0];dkEl('dk-status').textContent=z[1];dkEl('dk-tipp').textContent=z[2];
   dkEl('dk-live').classList.toggle('wartet',sw&&s.modus==='warten');
 }
@@ -2958,30 +2996,74 @@ window.dkSperreSpeichern=()=>{try{localStorage.setItem('buzz_dk_sperre',dkSperre
 
 /* Spracherkennung: läuft durch, startet nach Pausen neu, schweigt während Buzz spricht */
 function dkRecStart(){
-  const s=dk;if(!s||!s.laeuft||s.spricht||s.aktiv)return;
+  const s=dk;if(!s||!s.laeuft||s.spricht||s.aktiv||document.visibilityState==='hidden')return;
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   const r=new SR();r.lang='de-DE';r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
-  const fertig=new Set();
-  r.onaudiostart=()=>{s.hoert=true;s.hatGehoert=true;dkStatus();};
-  r.onaudioend=()=>{s.hoert=false;dkStatus();};
+  const fertig=new Set(),los=Date.now();let letzt=-1,fehler='';
+  r.onaudiostart=()=>{if(s.rec!==r||r.tot)return;s.hoert=true;s.hatGehoert=true;s.recFehler='';dkStatus();};
+  r.onaudioend=()=>{if(s.rec!==r)return;s.hoert=false;dkStatus();};
   r.onresult=e=>{
-    let zw='';
-    for(let i=e.resultIndex;i<e.results.length;i++){
-      const t=((e.results[i][0]&&e.results[i][0].transcript)||'').trim();if(!t)continue;
-      if(e.results[i].isFinal){if(fertig.has(i))continue;fertig.add(i);dkEingang(t);}
-      else{zw+=t+' ';if(dkStartwort()&&s.modus!=='auf'&&!s.frageNaechste&&!DK_FRAGE.test(t)&&dkStartBei(t,true)>=0){s.startZw=true;dkModus('auf');}}
-    }
-    dkEl('dk-live').textContent=zw.trim()||(s.modus==='warten'&&s.ignoriert?'„'+s.ignoriert+'“':'');
+    if(r.tot||dk!==s)return;
+    s.hoerZeit=Date.now();s.fehlNr=0;
+    // erst merken, was noch offen ist (alles nach dem letzten fertigen Satz), dann die fertigen Sätze verarbeiten
+    const neu=[],offen=[];
+    for(let i=0;i<e.results.length;i++)if(e.results[i].isFinal&&!fertig.has(i)){fertig.add(i);letzt=Math.max(letzt,i);const t=dkErgebnis(e.results[i]);if(t)neu.push(t);}
+    for(let i=letzt+1;i<e.results.length;i++){const t=dkErgebnis(e.results[i]);if(t)offen.push(t);}
+    s.zw='';neu.forEach(dkEingang);
+    s.zw=offen.join(' ');
+    if(s.zw&&dkStartwort()&&s.modus!=='auf'&&!s.frageNaechste&&!DK_FRAGE.test(s.zw)&&dkStartBei(s.zw,true)>=0){s.startZw=true;dkModus('auf');}
+    dkEl('dk-live').textContent=s.zw||(s.modus==='warten'&&s.ignoriert?'„'+s.ignoriert+'“':'');
   };
-  r.onerror=e=>{if((e.error==='not-allowed'||e.error==='service-not-allowed')&&!s.hatGehoert){alert('Das Mikrofon ist nicht freigegeben.');diktatEnde();}};
+  r.onerror=e=>{
+    fehler=e.error||'';
+    if((fehler==='not-allowed'||fehler==='service-not-allowed')&&!s.hatGehoert){alert('Das Mikrofon ist nicht freigegeben.');diktatEnde();}
+  };
   r.onend=()=>{
-    if(s.rec===r){s.aktiv=false;s.hoert=false;}
+    clearTimeout(r.wacheT);if(r.tot||s.rec!==r)return;
+    s.aktiv=false;s.hoert=false;
+    dkRest(s); // angefangener Satz, den die Erkennung nicht mehr abgeschlossen hat
+    if(s.stoppt)dkStoppFertig(s);
+    // Fehler oder sofort wieder aus: mit wachsendem Abstand neu versuchen statt im Dauerfeuer
+    const kaputt=(fehler&&fehler!=='no-speech'&&fehler!=='aborted')||(fehler!=='aborted'&&Date.now()-los<700);
+    s.recFehler=kaputt?fehler:'';s.fehlNr=kaputt?(s.fehlNr||0)+1:0;
     dkStatus();
-    if(dk===s&&s.laeuft&&!s.spricht&&!s.aktiv)setTimeout(dkRecStart,250);
+    if(dk===s&&s.laeuft&&!s.spricht)setTimeout(dkRecStart,Math.min(250*2**s.fehlNr,5000));
   };
-  s.rec=r;s.aktiv=true;
-  try{r.start();}catch(e){s.aktiv=false;setTimeout(dkRecStart,800);}
+  s.rec=r;s.aktiv=true;s.zw='';
+  try{r.start();}catch(e){s.aktiv=false;setTimeout(dkRecStart,800);return;}
+  // hängt der Start (kein Ton, kein Ende), die Erkennung aufgeben und neu anfangen
+  r.wacheT=setTimeout(()=>{if(s.rec===r&&s.aktiv&&!s.hoert)dkRecTot(s,r);},6000);
 }
+const dkErgebnis=x=>((x[0]&&x[0].transcript)||'').trim();
+function dkRecTot(s,r){
+  r.tot=true;clearTimeout(r.wacheT);try{r.abort();}catch(_){}
+  s.aktiv=false;s.hoert=false;dkRest(s);if(s.stoppt)dkStoppFertig(s);dkStatus();dkRecStart();
+}
+// Erkennung abbrechen (Buzz spricht); kommt danach kein „Ende“ vom Browser, nach 2 s trotzdem weiter
+function dkRecAus(s){
+  const r=s.rec;if(!r||!s.aktiv)return;
+  try{r.abort();}catch(_){}
+  setTimeout(()=>{if(s.rec===r&&s.aktiv)dkRecTot(s,r);},2000);
+}
+// noch nicht abgeschlossenen Satz trotzdem verwenden, damit nichts verloren geht
+function dkRest(s){const t=s.zw;s.zw='';if(t&&dk===s&&!s.endet)dkEingang(t);}
+// Wird gerade etwas gesagt, das für Buzz zählt?
+function dkRedet(s){
+  if(s.stoppt)return true;
+  if(dkStartwort()&&s.modus==='warten'&&!s.frageNaechste&&!DK_FRAGE.test(s.zw||''))return false;
+  return Date.now()-(s.hoerZeit||0)<(s.zw?2500:800);
+}
+// Zeitfenster, das nicht mitten im Satz zugeht
+function dkFrist(s,name,ms,f){clearTimeout(s[name]);s[name]=setTimeout(()=>{if(dk!==s)return;if(dkRedet(s))dkFrist(s,name,1000,f);else f();},ms);}
+// Kreis zum Stoppen: erst den letzten Satz fertig erkennen lassen (höchstens 1,8 s), dann schließen
+function dkStoppen(s){
+  if(s.stoppt)return;
+  if(!s.aktiv||!s.hoert){dkRest(s);dkModus('warten');return;}
+  const r=s.rec;s.stoppt=true;dkStatus();
+  try{r.stop();}catch(_){}
+  s.stoppT=setTimeout(()=>{if(s.stoppt&&s.rec===r)dkRecTot(s,r);},1800);
+}
+function dkStoppFertig(s){clearTimeout(s.stoppT);s.stoppt=false;if(dk===s&&s.modus==='auf')dkModus('warten');}
 // Vorlesen der Reihe nach: natürliche Cloud-Stimme (Funktion „sprich“), bei Problemen die Handy-Stimme.
 // Die Stimme wird geholt, während das Mikro noch läuft; aus ist es nur, solange Buzz wirklich spricht.
 function dkSprich(text,frage){
@@ -2994,29 +3076,32 @@ function dkSprich(text,frage){
   s.sprKette=(s.sprKette||Promise.resolve()).then(async()=>{const b64=await ton;await dkAbspielen(s,t,b64);});
 }
 function dkAbspielen(s,t,b64){
-  return new Promise(ok=>{
-    if(dk!==s){ok();return;}
+  return new Promise(async ok=>{
+    // nicht ins Wort fallen: auf eine Sprechpause warten (höchstens 15 s)
+    for(let i=0;i<75&&dk===s&&dkRedet(s);i++)await new Promise(r=>setTimeout(r,200));
+    if(dk!==s||s.endet){ok();return;}
     s.spricht=true;dkStatus();
-    try{s.rec&&s.rec.abort();}catch(_){} // Mikro aus, sonst diktiert sich Buzz selbst
+    dkRecAus(s); // Mikro aus, sonst diktiert sich Buzz selbst
     let fertig=false,ersatz=false;
-    const weiter=()=>{if(fertig)return;fertig=true;s.audio=null;s.sprOffen--;
+    const weiter=()=>{if(fertig)return;fertig=true;s.audio=null;s.sprStopp=null;s.sprOffen--;
       if(dk===s&&!s.sprOffen){s.spricht=false;if(s.sprFrage){s.sprFrage=false;dkAntwortFenster();}dkStatus();dkRecStart();}ok();};
     const handy=()=>{if(ersatz||fertig)return;ersatz=true;
       if(!('speechSynthesis' in window)){weiter();return;}
       const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';u.onend=weiter;u.onerror=weiter;
       try{speechSynthesis.cancel();speechSynthesis.speak(u);}catch(_){weiter();}
-      setTimeout(()=>{if(!speechSynthesis.speaking)weiter();},20000);};
+      setTimeout(()=>{if(!speechSynthesis.speaking)weiter();},20000);setTimeout(weiter,60000);};
+    s.sprStopp=()=>{const a=s.audio;weiter();try{a&&a.pause();}catch(_){}try{speechSynthesis.cancel();}catch(_){}}; // Kreis antippen überspringt die Ansage
     if(!b64){handy();return;}
     const a=new Audio('data:audio/mpeg;base64,'+b64);s.audio=a;
     a.onended=weiter;a.onerror=handy;
     a.play().catch(handy);
-    setTimeout(()=>{if(!ersatz){try{a.pause();}catch(_){}weiter();}},45000);
+    setTimeout(()=>{if(!ersatz&&!fertig){try{a.pause();}catch(_){}weiter();}},45000);
   });
 }
 
 async function dkWach(){try{if(dk&&'wakeLock' in navigator)dk.wake=await navigator.wakeLock.request('screen');}catch(_){}}
 document.addEventListener('visibilitychange',()=>{if(dk&&document.visibilityState==='visible'){dkWach();dkRecStart();}});
-window.addEventListener('online',dkStatus);window.addEventListener('offline',dkStatus);
+window.addEventListener('online',()=>{if(dk)dk.fehlNr=0;dkStatus();dkRecStart();});window.addEventListener('offline',dkStatus);
 
 /* Startwort: „Eintrag“ am Satzanfang öffnet, „Ende“ oder „Pause“ am Satzende schließt.
    Was dazwischen gesagt wird, geht an Claude; alles andere (z. B. Gespräch am Stand) wird verworfen.
@@ -3037,7 +3122,7 @@ function dkEingang(t){
     clearTimeout(s.frageT);s.frageNaechste=false;
     let q=fq?t.slice(fq[0].length):t;const e=q.match(DK_STOPP);if(e)q=q.slice(0,e.index);
     if(q.trim())dkFrage(q.trim());
-    else{s.frageNaechste=true;s.frageT=setTimeout(()=>{if(dk===s){s.frageNaechste=false;dkStatus();}},20000);}
+    else{s.frageNaechste=true;dkFrist(s,'frageT',20000,()=>{s.frageNaechste=false;dkStatus();});}
     if(s.modus==='antwort'||(e&&s.modus==='auf'))dkModus('warten');else dkStatus();
     return;
   }
@@ -3050,23 +3135,24 @@ function dkEingang(t){
   if(e){rest=rest.slice(0,e.index);stopp=true;}
   if(rest.trim())dkSenden(rest);
   if(stopp||s.modus==='antwort')dkModus('warten');
-  else if(s.modus==='auf'){clearTimeout(s.stilleT);s.stilleT=setTimeout(()=>{if(dk===s&&s.modus==='auf')dkModus('warten');},DK_STILLE);}
+  else if(s.modus==='auf'){dkFrist(s,'stilleT',DK_STILLE,()=>{if(s.modus==='auf')dkModus('warten');});}
 }
 function dkModus(m){
   const s=dk;if(!s)return;const vor=s.modus;s.modus=m;s.ignoriert='';if(m!=='warten')dkEl('dk-live').textContent='';clearTimeout(s.antwortT);clearTimeout(s.stilleT);
-  if(m==='auf')s.stilleT=setTimeout(()=>{if(dk===s&&s.modus==='auf')dkModus('warten');},DK_STILLE);
-  if(m==='antwort')s.antwortT=setTimeout(()=>{if(dk===s&&s.modus==='antwort'){s.modus='warten';dkStatus();}},20000);
+  if(m==='auf')dkFrist(s,'stilleT',DK_STILLE,()=>{if(s.modus==='auf')dkModus('warten');});
+  if(m==='antwort')dkFrist(s,'antwortT',20000,()=>{if(s.modus==='antwort'){s.modus='warten';dkStatus();}});
   if(vor!==m&&(m==='auf'||vor==='auf'))dkPiep(m==='auf');
   if(vor==='auf'&&m==='warten')dkBlockEnde(s);
   dkStatus();
 }
 // Kreis antippen: Notausgang, wenn die Stimme nicht will (Wind …): Aufnahme an/aus, Mikro aus → neu starten
 window.dkKreis=()=>{
-  const s=dk;if(!s||s.gesperrt||s.endet||s.spricht)return;dkAktivitaet();
-  if(!s.hoert&&!s.aktiv)dkRecStart();
+  const s=dk;if(!s||s.gesperrt||s.endet)return;dkAktivitaet();
+  if(s.spricht){if(s.sprStopp)s.sprStopp();return;}
+  if(!s.hoert&&!s.aktiv){s.fehlNr=0;dkRecStart();}
   if(!dkStartwort())return;
   clearTimeout(s.frageT);s.frageNaechste=false;
-  dkModus(s.modus==='auf'?'warten':'auf');
+  if(s.modus==='auf')dkStoppen(s);else dkModus('auf');
 };
 function dkAntwortFenster(){const s=dk;if(s&&dkStartwort()&&s.modus==='warten')dkModus('antwort');}
 // kurzer Ton: aufwärts = nimmt auf, abwärts = wartet wieder
@@ -3119,20 +3205,38 @@ function dkSenden(text){
   const satz=dkSatz(text);s.blockGesendet=(s.blockGesendet||0)+1;
   s.kette=s.kette.then(()=>dkVerarbeite(s,text,satz)).catch(e=>console.error('Diktat',e));
 }
+// Bei Funkloch oder Aussetzer nicht aufgeben: auf Netz warten und bis zu dreimal senden (die Funktion schreibt nichts, doppelt senden ist harmlos)
+async function dkRuf(s,satz,daten){
+  let w=null;const warte=t=>{if(!w)w=dkZeile(satz,'leer',t);else w.firstChild.textContent=t;},pause=ms=>new Promise(r=>setTimeout(r,ms));
+  try{
+    for(let v=1;;v++){
+      while(!navigator.onLine&&!s.endet){warte('wartet auf Netz …');await pause(500);}
+      try{return (await (await dkFn()).diktat(daten())).data||{};}
+      catch(e){
+        if(v>=3||s.endet||/unauthenticated|permission-denied|invalid-argument|not-found|resource-exhausted/.test(e.code||''))throw e;
+        console.warn('Diktat, neuer Versuch',e);warte('neuer Versuch …');await pause(1500*v);
+      }
+    }
+  }finally{if(w)w.remove();}
+}
 async function dkVerarbeite(s,text,satz){
   let d;
   try{
-    const call=(await dkFn()).diktat;
-    const r=await call({text,stand:s.stand,modell:DK_MODELL,aktuellesVolk:s.aktuellesVolk,
+    d=await dkRuf(s,satz,()=>({text,stand:s.stand,modell:DK_MODELL,aktuellesVolk:s.aktuellesVolk,
       voelker:voelker.map(v=>({name:v.name,ort:v.ort})),standorte:standorteListe,
       letzteAktionen:s.letzte.slice(-6).map(a=>({id:a.id,typ:a.typ,volk:a.volk||''})),
-      offeneFragen:s.fragen.filter(f=>f.offen).slice(-8).map(f=>({id:f.id,text:f.text}))});
-    d=r.data||{};
+      offeneFragen:s.fragen.filter(f=>f.offen).slice(-8).map(f=>({id:f.id,text:f.text}))}));
   }catch(e){
+    if(s.endet){ // Diktat schon beendet: der Satz wird zur Aufgabe, damit er nicht verloren geht
+      s.verpasst=(s.verpasst||0)+1;console.error('Diktat',e);
+      await addDoc(uc('aufgaben'),{text:'❓ Nicht eingetragen ('+s.stand+'): „'+text+'“',volkId:'',datum:today(),done:false,dringend:false,autoTyp:'diktat-klaerung',ts:serverTimestamp(),erstelltAm:new Date().toISOString()});
+      return;
+    }
     dkZeile(satz,'fehler',(navigator.onLine?'Nicht verarbeitet':'Kein Netz')+' – Satz bitte wiederholen');
     if(dk===s)dkSprich('Das hat nicht geklappt. Bitte wiederholen.',true);
     console.error('Diktat',e);return;
   }
+  if(!_live)await Promise.race([_liveDa,new Promise(r=>setTimeout(r,10000))]); // direkt nach dem Öffnen: erst mit den echten Daten speichern
   await dkAnwenden(s,satz,d);
 }
 async function dkAnwenden(s,satz,d){
@@ -3464,11 +3568,12 @@ window.dkVorlesenSpeichern=()=>{try{localStorage.setItem('buzz_dk_vorlesen',dkEl
 window.dkStimmeWahl=()=>{try{localStorage.setItem('buzz_dk_stimme',dkEl('dk-stimme').value);}catch(_){}dkSprich('So klinge ich. SO 2: gebrochen oder stehen gelassen?');};
 window.diktatEnde=async()=>{
   const s=dk;if(!s||s.endet)return;
+  if((s.modus==='auf'||!dkStartwort())&&!DK_FRAGE.test(s.zw||''))dkRest(s); // angefangenen letzten Satz noch mitnehmen
   s.endet=true;s.laeuft=false;dkStatus();
   try{s.rec&&s.rec.abort();}catch(_){}
   try{speechSynthesis.cancel();}catch(_){}
   try{s.audio&&s.audio.pause();}catch(_){}
-  clearTimeout(s.antwortT);clearTimeout(s.stilleT);clearTimeout(s.frageT);try{s.ac&&s.ac.close();}catch(_){}
+  clearTimeout(s.antwortT);clearTimeout(s.stilleT);clearTimeout(s.frageT);clearTimeout(s.stoppT);try{s.ac&&s.ac.close();}catch(_){}
   await s.kette.catch(()=>{});
   // unbeantwortete Rückfragen gehen nicht verloren: als Aufgabe beim Volk
   const offen=s.fragen.filter(f=>f.offen);
@@ -3478,6 +3583,7 @@ window.diktatEnde=async()=>{
   try{s.wake&&s.wake.release();}catch(_){}
   clearTimeout(s.sperrT);
   dkEl('diktat').classList.remove('open');dk=null;
+  if(s.verpasst)setTimeout(()=>alert('Kein Netz: '+s.verpasst+(s.verpasst>1?' Sätze sind':' Satz ist')+' nicht eingetragen und liegt bei den Aufgaben.'.replace('liegt',s.verpasst>1?'liegen':'liegt')),50);
   if(offen.length)setTimeout(()=>alert(offen.length+(offen.length>1?' offene Rückfragen sind jetzt Aufgaben.':' offene Rückfrage ist jetzt eine Aufgabe.')),50);
 };
 
@@ -3513,6 +3619,7 @@ history.pushState(null,'',location.href);
 
 // Service Worker: hält App und Firebase-SDK vor, damit Buzz auch ohne Netz startet (siehe sw.js)
 if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='neue-version')document.getElementById('neu-hinweis').hidden=false;});
   navigator.serviceWorker.register('sw.js').catch(e=>console.warn('Service Worker nicht registriert',e));
 }
 </script>
