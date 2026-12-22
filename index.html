@@ -138,7 +138,8 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 .tl-koenigin { background:#EFE8F0; }
 .tl-tub { background:#EDE9E0; }
 .tl-erstellt { background:#EDEAE3; }
-.tl-aufgabe { background:#EFEDE7; }
+.tl-aufgabe, .tl-abgang { background:#EFEDE7; }
+.tl-umzug { background:#E4EDF2; }
 .tl-ernte { background:#F7F2DD; }
 .tl-fuetterung { background:#E6EDF3; }
 .fab { position:fixed; bottom:28px; right:20px; width:56px; height:56px; border-radius:50%; background:var(--green); color:white; border:none; font-size:29px; cursor:pointer; box-shadow:0 4px 14px rgba(27,25,22,0.18); z-index:140; display:none; align-items:center; justify-content:center; }
@@ -178,6 +179,10 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 .kal-knoepfe { display:flex; gap:8px; margin-bottom:12px; } .kal-knoepfe .btn-primary { flex:1; }
 .kal-hilfe { font-size:13px; line-height:1.5; color:var(--text2); background:var(--bg); border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px 12px; margin-bottom:6px; }
 .kal-hilfe strong { color:var(--text); }
+.arch-knopf { display:block; margin:18px auto 90px; font:inherit; font-size:14px; color:var(--text2); background:none; border:none; padding:8px 12px; text-decoration:underline; cursor:pointer; }
+.arch-knopf[hidden] { display:none; }
+.arch-info { margin-top:10px; padding:10px 12px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:14px; line-height:1.5; color:var(--text2); }
+.arch-info .btn-primary { display:block; width:100%; margin-top:10px; }
 .bb-abschnitt { margin:6px 0 22px; }
 .bb-kopf { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
 .bb-titel { font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--text2); font-weight:600; }
@@ -190,7 +195,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 @page quer { size:A4 landscape; margin:12mm 12mm; }
 @media print {
   body { background:#fff !important; color:#000 !important; }
-  .app, .fab, .overlay, .sheet, .modal-overlay, #neu-hinweis, #sync-bar, #sync-indicator, #view-bestandsbuch, #dl-btn { display:none !important; }
+  .app, .fab, .overlay, .sheet, .modal-overlay, #neu-hinweis, #sync-bar, #sync-indicator, #view-bestandsbuch, #view-archiv, #dl-btn { display:none !important; }
   #print-area { display:block !important; padding:0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; }
   @page { margin:16mm 14mm; }
   .pr-h1 { font-size:19pt; font-weight:700; letter-spacing:-0.01em; margin-bottom:2mm; }
@@ -422,6 +427,13 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
   </div>
   <div id="bb-content" style="padding:0 16px 60px;"></div>
 </div>
+<div id="view-archiv" style="display:none;position:fixed;inset:0;z-index:500;background:var(--bg);overflow-y:auto;">
+  <div class="header" style="position:sticky;top:0;z-index:2;">
+    <div class="header-top"><button class="bc-link" onclick="closeArchiv()">‹ Zurück</button></div>
+    <div style="padding:2px 0 10px;"><span class="section-title">Archiv</span></div>
+  </div>
+  <div id="arch-content" style="padding:0 16px 60px;"></div>
+</div>
 <div class="modal-overlay" id="modal-kalender">
   <div class="modal">
     <div class="modal-title">📅 Aufgaben im Kalender</div>
@@ -482,6 +494,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
       <div class="gps-banner" id="gps-banner" hidden></div>
       <div id="standorte-list"></div>
       <div id="tub-fahrplan"></div>
+      <button class="arch-knopf" id="arch-knopf" onclick="openArchiv()" hidden></button>
     </div>
     <div id="view-detail" style="display:none;">
       <div class="breadcrumb"><button class="bc-link" onclick="cancelSelect();showStandortList()">Standorte</button><span class="bc-sep">›</span><span class="bc-current" id="bc-standort"></span></div>
@@ -1061,10 +1074,14 @@ const TL_ICON={
   fuetterung:'<path d="M5.5 8.5h11l-1.1 10a2 2 0 0 1-2 1.8h-4.8a2 2 0 0 1-2-1.8Z"/><line x1="4.2" y1="8.5" x2="17.8" y2="8.5"/><path d="M16.8 11h1.9a2.3 2.3 0 0 1 0 4.6h-1.4"/>',
   // Ei/Keimling – Volk gegründet
   erstellt:'<circle cx="12" cy="12" r="2.3"/><line x1="12" y1="7.4" x2="12" y2="3.6"/><line x1="12" y1="16.6" x2="12" y2="20.4"/><line x1="7.4" y1="12" x2="3.6" y2="12"/><line x1="16.6" y1="12" x2="20.4" y2="12"/><line x1="15.3" y1="8.7" x2="17.7" y2="6.3"/><line x1="8.7" y1="8.7" x2="6.3" y2="6.3"/><line x1="15.3" y1="15.3" x2="17.7" y2="17.7"/><line x1="8.7" y1="15.3" x2="6.3" y2="17.7"/>',
+  // Pfeil – Umzug / Umbenennung
+  umzug:'<path d="M4 8.5h13"/><path d="M13.5 5 17 8.5 13.5 12"/><path d="M20 15.5H7"/><path d="M10.5 12 7 15.5l3.5 3.5"/>',
+  // Kreuz im Kreis – Abgang
+  abgang:'<circle cx="12" cy="12" r="8.4"/><path d="M9 9l6 6M15 9l-6 6"/>',
   // Haken im Kreis – Aufgabe
   aufgabe:'<circle cx="12" cy="12" r="8.4"/><path d="M8.3 12.2l2.7 2.7 5-5.4"/>'
 };
-const TL_FARBE={inspektion:'#3E7A4E',diagnose:'#3E6B8C',varroa:'#B8860B',koenigin:'#7B5EA7',tub:'#8A7660',ernte:'#B8860B',fuetterung:'#3E6B8C',erstellt:'#8A7660',aufgabe:'#8C867C'};
+const TL_FARBE={inspektion:'#3E7A4E',diagnose:'#3E6B8C',varroa:'#B8860B',koenigin:'#7B5EA7',tub:'#8A7660',ernte:'#B8860B',fuetterung:'#3E6B8C',erstellt:'#8A7660',aufgabe:'#8C867C',umzug:'#3E6B8C',abgang:'#8C867C'};
 function tlIcon(typ,size){
   const d=TL_ICON[typ]||'<circle cx="12" cy="12" r="3"/>';
   const c=TL_FARBE[typ]||'#8C867C';
@@ -1089,7 +1106,7 @@ function monatsLabel(iso){
   return MONATE[parseInt(p[1],10)-1]+(p[0]!==today().split('-')[0]?' '+p[0]:'');
 }
 
-function tlLabel(t){return{inspektion:'Inspektion',varroa:'Behandlung',diagnose:'Gemülldiagnose',koenigin:'Königin',tub:'Teilen & Behandeln',ernte:'Ernte',fuetterung:'Fütterung',erstellt:'Volk gegründet',aufgabe:'Aufgabe'}[t]||t;}
+function tlLabel(t){return{inspektion:'Inspektion',varroa:'Behandlung',diagnose:'Gemülldiagnose',koenigin:'Königin',tub:'Teilen & Behandeln',ernte:'Ernte',fuetterung:'Fütterung',erstellt:'Volk gegründet',aufgabe:'Aufgabe',umzug:'Umzug',abgang:'Abgang'}[t]||t;}
 
 function getAblCount(vid){const y=new Date().getFullYear();return eintraege.filter(e=>e.volkId===vid&&e.typ==='inspektion'&&e.ableger&&e.datum&&new Date(e.datum).getFullYear()===y).length;}
 function updAblBtn(){
@@ -1105,8 +1122,8 @@ window.togAbleger=()=>{ablegerAktiv=!ablegerAktiv;updAblBtn();};
 window.showTab=(name,btn)=>{document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));btn.classList.add('active');document.getElementById('tab-'+name).classList.add('active');if(name==='voelker')showStandortList();renderAll();};
 window.showStandortList=()=>{activeStandort=null;activeVolkId=null;document.getElementById('view-standorte').style.display='';document.getElementById('view-detail').style.display='none';document.getElementById('view-volk').style.display='none';document.getElementById('fab').classList.remove('show');renderStandorte();};
 window.showStandortDetail=(ort)=>{activeStandort=ort;activeVolkId=null;document.getElementById('view-standorte').style.display='none';document.getElementById('view-detail').style.display='';document.getElementById('view-volk').style.display='none';document.getElementById('bc-standort').textContent=ort;document.getElementById('fab').classList.remove('show');renderVL();};
-window.showVolkDetail=(vid)=>{activeVolkId=vid;document.getElementById('view-standorte').style.display='none';document.getElementById('view-detail').style.display='none';document.getElementById('view-volk').style.display='';document.getElementById('fab').classList.add('show');const v=voelker.find(v=>v.id===vid);if(v){document.getElementById('bc-back-standort').textContent=v.ort;document.getElementById('bc-volk').textContent=v.name;document.getElementById('fab-title').textContent='🐝 '+v.name;}renderVH();renderTL();};
-window.backToStandort=()=>{const v=voelker.find(v=>v.id===activeVolkId);if(v)showStandortDetail(v.ort);};
+window.showVolkDetail=(vid)=>{activeVolkId=vid;document.getElementById('view-standorte').style.display='none';document.getElementById('view-detail').style.display='none';document.getElementById('view-volk').style.display='';document.getElementById('fab').classList.add('show');const v=voelkerAlle.find(v=>v.id===vid);if(v&&v.archiviert)document.getElementById('fab').classList.remove('show');if(v){document.getElementById('bc-back-standort').textContent=v.archiviert?'Archiv':v.ort;document.getElementById('bc-volk').textContent=v.name;document.getElementById('fab-title').textContent='🐝 '+v.name;}renderVH();renderTL();};
+window.backToStandort=()=>{const v=voelkerAlle.find(v=>v.id===activeVolkId);if(v&&v.archiviert){showStandortList();openArchiv();return;}if(v)showStandortDetail(v.ort);};
 
 /* ---------- TuB-Fahrplan: Standort-übergreifende Übersicht ---------- */
 function renderTubFahrplan(){
@@ -1809,7 +1826,8 @@ function varroaAblegerWarnung(v){
 }
 
 function renderVH(){
-  const v=voelker.find(v=>v.id===activeVolkId);if(!v)return;
+  const v=voelkerAlle.find(v=>v.id===activeVolkId);if(!v)return;
+  document.getElementById('bc-back-standort').textContent=v.archiviert?'Archiv':v.ort;document.getElementById('bc-volk').textContent=v.name;document.getElementById('fab-title').textContent='🐝 '+v.name;
   const badge=v.status==='Gut'?'badge-ok':v.status==='Beobachten'?'badge-warn':'badge-danger';
   const erstellt=v.erstellt?'Erstellt: '+fmtD(v.erstellt):'';
   const crownSvg=crownIconBig(v)
@@ -1823,16 +1841,16 @@ function renderVH(){
     +'<div onclick="openEditVolk(activeVolkId)">'+crownSvg+'</div>'
     +'<span style="font-size:22px;font-weight:700;">'+v.name+'</span>'
     +'</div>'
-    +'<span class="badge '+badge+'">'+v.status+'</span>'
+    +(v.archiviert?'<span class="badge">Archiv</span>':'<span class="badge '+badge+'">'+v.status+'</span>')
     +'</div>'
     +(v.beute||erstellt?'<div class="volk-header-meta">'+v.beute+(v.beute&&erstellt?' · ':'')+erstellt+'</div>':'')
-    +varroaStatusKarte(v);
+    +(v.archiviert?'<div class="arch-info">Entfernt am '+fmtD(v.todesDatum||v.archivDatum)+' · '+awEsc(ABGANG_GRUND[v.archivGrund]||'kein Grund angegeben')+'<br>Letzter Stand: '+awEsc(v.ort||'–')+'<button class="btn-primary" onclick="volkZurueckholen()">Volk zurückholen</button></div>':varroaStatusKarte(v));
 }
 
 function renderTL(){
   renderVH();
   const el=document.getElementById('volk-timeline');
-  const volk=voelker.find(v=>v.id===activeVolkId);
+  const volk=voelkerAlle.find(v=>v.id===activeVolkId);
   const tlExtra=volk&&volk.erstellt?[{id:'erstellt-'+volk.id,typ:'erstellt',datum:volk.erstellt}]:[];
   const aufgabenItems=aufgaben.filter(a=>a.volkId===activeVolkId).map(a=>{
     // Sort by: fälligkeitsdatum if set, else erstelltAm timestamp
@@ -1881,6 +1899,8 @@ function renderTL(){
       else{det=e.milben+' Milben / '+e.tage+' Tage = '+fmtProTag(e.proTag)+'/Tag'+(e.gesamt?' · Gesamtbefall ≈ '+e.gesamt:'')+(e.gesperrt?' · ⏸️ nach Behandlung (eingeschränkt aussagekräftig)':e.ueber?' · 🔴 über Schwelle '+e.schwelle:' · 🟢 unter Schwelle '+e.schwelle);}
       if(e.notiz)det+=' · 📝 '+e.notiz;
     }
+    else if(e.typ==='umzug'){det=umzugText(e)+(e.notiz?' · 📝 '+awEsc(e.notiz):'');}
+    else if(e.typ==='abgang'){det=(ABGANG_GRUND[e.grund]||e.grund||'Kein Grund angegeben')+(e.notiz?' · '+awEsc(e.notiz):'');}
     else if(e.typ==='ernte'){det=(e.menge?e.menge+' kg':'')+(e.sorte?' · '+e.sorte:'');}
     else if(e.typ==='fuetterung'){det=(e.art||'')+(e.menge?' · '+e.menge:'');}
     if(e.typ==='erstellt'){return _tr+'<div class="timeline-item"><div class="timeline-dot tl-erstellt">'+tlIcon('erstellt')+'</div><div class="timeline-body"><div class="timeline-type">Volk gegründet</div><div class="timeline-date">'+relDatum(e.datum)+'</div></div></div>';}
@@ -1902,7 +1922,7 @@ function renderTL(){
     }
     const dotCls='tl-'+e.typ;
     const icon=tlIcon(e.typ);
-    return _tr+'<div class="tl-swipe-wrapper" id="tls-'+e.id+'" data-eid="'+e.id+'"><div class="tl-swipe-bg-left">✏️ Bearbeiten</div><div class="tl-swipe-bg-right">🗑 Löschen</div><div class="timeline-item tl-swipe-item" data-clickable="1"><div class="timeline-dot '+dotCls+'">'+icon+'</div><div class="timeline-body"><div class="timeline-type">'+tlLabel(e.typ)+'</div><div class="timeline-date">'+relDatum(e.datum)+'</div>'+(det?'<div class="timeline-detail">'+det+'</div>':'')+'</div></div></div>';
+    return _tr+'<div class="tl-swipe-wrapper" id="tls-'+e.id+'" data-eid="'+e.id+'"><div class="tl-swipe-bg-left">✏️ Bearbeiten</div><div class="tl-swipe-bg-right">🗑 Löschen</div><div class="timeline-item tl-swipe-item" data-clickable="1"><div class="timeline-dot '+dotCls+'">'+icon+'</div><div class="timeline-body"><div class="timeline-type">'+(e.typ==='umzug'&&e.ortAlt===e.ortNeu?'Umbenannt':tlLabel(e.typ))+'</div><div class="timeline-date">'+relDatum(e.datum)+'</div>'+(det?'<div class="timeline-detail">'+det+'</div>':'')+'</div></div></div>';
   }).join('');
   setTimeout(initSwipe,50);
   // Scroll to top so newest entry is visible
@@ -1958,7 +1978,7 @@ window.hideMassVerschieben=()=>{
 window.massVerschieben=async(ziel)=>{
   const ids=[...selectedIds];
   setSS('syncing');
-  for(const id of ids)await updateDoc(ud('voelker',id),{ort:ziel});
+  await Promise.all(ids.map(id=>volkUmziehen(id,{ort:ziel})));
   setSS('ok');
   cancelSelect();
   hideMassVerschieben();
@@ -2337,6 +2357,25 @@ window.saveStandort=async()=>{
   setSS('ok');
 };
 window.delStandort=async(ort,e)=>{e.stopPropagation();const vv=voelker.filter(v=>v.ort===ort);const msg=vv.length?'"'+ort+'" hat noch '+vv.length+' Volk'+(vv.length!==1?'er':'')+'. Trotzdem löschen?':'"'+ort+'" löschen?';if(!confirm(msg))return;setSS('syncing');await deleteDoc(ud('standorte',ort));setSS('ok');};
+/* Umzug und Umbenennung: Stand/Name ändern und in der Zeitleiste festhalten, wie das Volk vorher hieß und wo es stand.
+   Mehrere Änderungen am selben Tag werden ein Eintrag (Umzug + neuer Name); hebt sich alles auf, verschwindet er wieder. */
+const ABGANG_GRUND={varroa:'Varroa',drohnenbruetig:'Drohnenbrütig',vereinigt:'Vereinigt',verhungert:'Verhungert',unbekannt:'Unbekannt'};
+function umzugText(e){
+  const a=awEsc,n=e.nameAlt!==e.nameNeu,o=e.ortAlt!==e.ortNeu;
+  if(!o)return 'Vorher: <strong>'+a(e.nameAlt)+'</strong> → jetzt <strong>'+a(e.nameNeu)+'</strong> (Stand '+a(e.ortNeu)+')';
+  return 'Vorher: <strong>'+a(e.nameAlt)+'</strong> am Stand <strong>'+a(e.ortAlt||'–')+'</strong> → jetzt '+(n?'<strong>'+a(e.nameNeu)+'</strong> am Stand ':'')+'<strong>'+a(e.ortNeu)+'</strong>';
+}
+async function volkUmziehen(vid,neu){
+  const v=voelkerAlle.find(x=>x.id===vid);if(!v)return;
+  const nameNeu=neu.name||v.name,ortNeu=neu.ort||v.ort,nameAlt=v.name||'',ortAlt=v.ort||'',d=today();
+  if(nameNeu===nameAlt&&ortNeu===ortAlt)return;
+  const e=eintraege.find(x=>x.volkId===vid&&x.typ==='umzug'&&x.datum===d&&x.nameNeu===nameAlt&&x.ortNeu===ortAlt);
+  const p=[updateDoc(ud('voelker',vid),{name:nameNeu,ort:ortNeu})];
+  if(!e)p.push(addDoc(uc('eintraege'),{volkId:vid,typ:'umzug',datum:d,nameAlt,ortAlt,nameNeu,ortNeu,notiz:'',ts:serverTimestamp()}));
+  else if(e.nameAlt===nameNeu&&e.ortAlt===ortNeu&&!e.notiz)p.push(deleteDoc(ud('eintraege',e.id)));
+  else p.push(updateDoc(ud('eintraege',e.id),{nameNeu,ortNeu}));
+  await Promise.all(p);
+}
 window.saveVerschieben=async()=>{
   const neu=document.getElementById('vers-neu').value.trim(),ziel=neu||document.getElementById('vers-ziel').value;if(!ziel)return;
   const ids=[...pendingIds];
@@ -2344,7 +2383,7 @@ window.saveVerschieben=async()=>{
   const r=voelker.filter(v=>v.ort===activeStandort&&!ids.includes(v.id));
   if(!r.length)showStandortList();
   setSS('syncing');
-  await Promise.all(ids.map(id=>updateDoc(ud('voelker',id),{ort:ziel})));
+  await Promise.all(ids.map(id=>volkUmziehen(id,{ort:ziel})));
   setSS('ok');
 };
 
@@ -2686,6 +2725,29 @@ window.openTodesDialog=(vid,ctx)=>{
   document.getElementById('todes-datum').value=today();
   openModal('modal-todes');
 };
+/* Archiv: entfernte Völker ansehen (Zeitleiste) und zurückholen */
+function renderArchiv(){
+  const l=voelkerAlle.filter(v=>v.archiviert),dat=v=>v.todesDatum||v.archivDatum||'';
+  const k=document.getElementById('arch-knopf');k.hidden=!l.length;k.textContent='Archiv ('+l.length+(l.length===1?' Volk)':' Völker)');
+  if(document.getElementById('view-archiv').style.display==='none')return;
+  l.sort((a,b)=>dat(b).localeCompare(dat(a))||(a.name||'').localeCompare(b.name||'','de',{numeric:true}));
+  let j=null,h='';
+  l.forEach(v=>{const y=dat(v).slice(0,4)||'ohne Datum';if(y!==j){j=y;h+='<div class="bb-kopf" style="margin:16px 0 2px;"><span class="bb-titel">'+y+'</span></div>';}
+    h+='<button class="bb-bezug" onclick="openArchivVolk(\''+v.id+'\')"><strong>'+awEsc(v.name)+'</strong> · '+awEsc(v.ort||'–')+'<small>'+(dat(v)?fmtD(dat(v))+' · ':'')+awEsc(ABGANG_GRUND[v.archivGrund]||'kein Grund angegeben')+'</small></button>';});
+  document.getElementById('arch-content').innerHTML=h||'<div class="bb-leer">Noch keine entfernten Völker.</div>';
+}
+window.openArchiv=()=>{document.getElementById('view-archiv').style.display='';renderArchiv();};
+window.closeArchiv=()=>{document.getElementById('view-archiv').style.display='none';};
+window.openArchivVolk=id=>{closeArchiv();showVolkDetail(id);window.scrollTo(0,0);};
+window.volkZurueckholen=async()=>{
+  const v=voelkerAlle.find(x=>x.id===activeVolkId);if(!v||!v.archiviert)return;
+  const doppelt=voelker.some(x=>x.ort===v.ort&&x.name===v.name);
+  if(!confirm(v.name+' zurück an den Stand '+v.ort+' holen? Der Abgang wird aus der Zeitleiste gelöscht.'+(doppelt?' Achtung: '+v.name+' gibt es dort schon, benenn danach eins um.':'')))return;
+  setSS('syncing');
+  await Promise.all([updateDoc(ud('voelker',v.id),dkArchivZurueck),...eintraege.filter(e=>e.volkId===v.id&&e.typ==='abgang').map(e=>deleteDoc(ud('eintraege',e.id)))]);
+  setSS('ok');
+  if(activeVolkId===v.id)showVolkDetail(v.id);
+};
 window.closeTodesDialog=()=>closeModal('modal-todes');
 window.confirmDeleteVolk=async()=>{
   const grund=document.getElementById('todes-grund').value;
@@ -2869,7 +2931,8 @@ window.saveEditVolk=async()=>{
   const altJ=vAlt.koeniginJahr||'',neuJ=updates.koeniginJahr;
   closeModal('modal-editvolk');
   setSS('syncing');
-  await updateDoc(ud('voelker',vid),updates);
+  const nameNeu=updates.name;delete updates.name;
+  await Promise.all([updateDoc(ud('voelker',vid),updates),volkUmziehen(vid,{name:nameNeu})]);
   if(neuF&&(neuF!==altF||neuJ!==altJ)){
     const bez=f=>f?(f+(f===altF?(altJ?' ’'+String(altJ).slice(-2):''):(neuJ?' ’'+String(neuJ).slice(-2):''))):'';
     const von=altF?bez(altF):'',bis=neuF+(neuJ?' ’'+String(neuJ).slice(-2):'');
@@ -2903,7 +2966,7 @@ function renderAll(){
   if(activeVolkId)renderTL();
   else if(activeStandort)renderVL();
   else{renderStandorte();setTimeout(initStandortSwipe,50);}
-  renderAufgaben();
+  renderAufgaben();renderArchiv();
 }
 
 window.downloadApp=()=>{const b=new Blob([document.documentElement.outerHTML],{type:'text/html'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='index.html';a.click();};
@@ -3438,10 +3501,9 @@ async function dkAktion(s,a,fragen,ansagen){
       const neu=String(a.ziel||'').trim(),alt=v.name;
       if(!neu){fragen.push(alt+': Wie soll es heißen?');return null;}
       if(voelker.some(x=>x.ort===v.ort&&x.name===neu&&x.id!==v.id)){fragen.push(neu+' gibt es an diesem Stand schon – '+alt+' nicht umbenannt.');return null;}
-      await updateDoc(ud('voelker',v.id),{name:neu});
-      const u2=await dkInsp(s,v,{},['umbenannt: '+alt+' → '+neu]);
+      await volkUmziehen(v.id,{name:neu});
       ansagen.push(alt+' heißt jetzt '+neu);
-      return {text:alt+' · umbenannt in '+neu,undo:async()=>{await updateDoc(ud('voelker',v.id),{name:alt});await u2();}};
+      return {text:alt+' · umbenannt in '+neu,undo:async()=>{await volkUmziehen(v.id,{name:alt});}};
     }
     case 'neues_volk':{
       const name=String(a.ziel||'').trim();
@@ -3597,8 +3659,10 @@ window.addEventListener('popstate', (e) => {
   const openSheet=document.querySelector('.sheet.open');
   if(openSheet){openSheet.classList.remove('open');document.querySelectorAll('.overlay.open').forEach(o=>o.classList.remove('open'));history.pushState(null,'',location.href);return;}
   if(document.getElementById('view-bestandsbuch').style.display!=='none'){closeBestandsbuch();history.pushState(null,'',location.href);return;}
+  if(document.getElementById('view-archiv').style.display!=='none'){closeArchiv();history.pushState(null,'',location.href);return;}
   // Navigate back through views
-  if(activeVolkId){history.pushState(null,'',location.href);showStandortDetail(voelker.find(v=>v.id===activeVolkId)?.ort||'');}
+  if(activeVolkId&&voelkerAlle.some(v=>v.id===activeVolkId&&v.archiviert)){history.pushState(null,'',location.href);backToStandort();}
+  else if(activeVolkId){history.pushState(null,'',location.href);showStandortDetail(voelker.find(v=>v.id===activeVolkId)?.ort||'');}
   else if(activeStandort){history.pushState(null,'',location.href);showStandortList();}
   else{history.pushState(null,'',location.href);showStandortList();} // at root
 });
