@@ -41,7 +41,9 @@ Alles nutzerbezogen unter `users/{uid}/…`, Zugriff über `uc(name)` (Collectio
 - `voelker` – `archiviert: true` heißt abgegangen. `voelkerAlle` enthält alle, `voelker` nur die aktiven.
 - `aufgaben` – `text`, `volkId` (leer = ohne Volk), `datum`, `done`, `dringend`, optional `autoTyp` (`diagnose-ziehen`, `varroa-behandeln`, `tub-flugling`, `tub-brutling`, `diktat-klaerung`).
 - `arzneimittel` – gekaufte Varroa-Mittel fürs Bestandsbuch: `wirkstoff` (`Ameisensäure`, `Oxalsäure`, `Milchsäure`, `Thymol`, `Andere`), `datum` (Kauf), `praeparat`, `charge`, `beleg`, `lieferant`, `dosis` (Menge pro Volk, wenn die Behandlung keine hat), `wartezeit`, `menge`, `tierarzt`. Eigener Listener in `startL`, zählt nicht zu den vier, auf die `renderAll` wartet. Neue Collection: Die Firestore-Regeln müssen sie zulassen.
-- `eintraege` – Zeitleiste pro Volk (`volkId`), Feld `typ`: `inspektion`, `varroa` (Behandlung), `diagnose` (Gemülldiagnose), `tub`, `fuetterung`, `ernte`, `koenigin`, `abgang`, `erstellt`, `aufgabe`.
+- `eintraege` – Zeitleiste pro Volk (`volkId`), Feld `typ`: `inspektion`, `varroa` (Behandlung), `diagnose` (Gemülldiagnose), `tub`, `fuetterung`, `ernte`, `koenigin`, `abgang`, `erstellt`, `aufgabe`, `umzug` (`nameAlt`, `ortAlt`, `nameNeu`, `ortNeu`).
+- Name und Stand eines Volks **nur über `volkUmziehen`** ändern (Verschieben, Bearbeiten, Diktat): Es schreibt den `umzug`-Eintrag mit. Änderungen am selben Tag werden zu einem Eintrag zusammengefasst.
+- Archiv (`renderArchiv`, `openArchivVolk`, `volkZurueckholen`): Link unter der Standortliste. Entfernte Völker öffnen in der normalen Volk-Ansicht mit „Volk zurückholen“; dort überall `voelkerAlle` statt `voelker` nehmen. Zurückholen löscht den `abgang`-Eintrag.
 
 Datumsfelder sind ISO-Strings `YYYY-MM-DD`. Gerechnet wird mit `addDaysIso` / `diffDaysIso` (mit `T12:00`, gegen Zeitzonen-Verschiebungen).
 
