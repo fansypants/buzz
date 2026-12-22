@@ -75,7 +75,7 @@ Feldnamen nie umbenennen oder umdeuten, ohne die bestehenden Dokumente mitzudenk
 
 - Steht in der Standansicht über der Völkerliste, wenn der Stand ein Feld `plan` hat. Gezeichnet aus der Sicht beim Hingehen (nicht Norden oben), die Plätze sind fest, die Völker ergeben sich aus ihren Namen. Völker ohne passenden Platz stehen darunter unter „Nicht im Plan“, leere Plätze sind gestrichelt (antippen = Volk mit diesem Namen anlegen).
 - Farbe nur, wenn etwas ist (`planFarbe`): rot = kritisch, Weiselzelle bei der letzten Durchsicht oder dringende Aufgabe; gelb = beobachten oder Aufgabe fällig bzw. ohne Datum.
-- Am Handy ist der Plan die Übersicht: Tipp auf eine Reihe (nächste zum Finger) klappt sie darunter groß auf (`renderPlanReihe`, Reihenfolge wie man sie vor sich sieht), Tipp auf den großen Kasten öffnet das Volk. Am Computer öffnet ein Klick auf den Kasten im Plan direkt.
+- Am Handy ist der Plan die Übersicht: Tipp auf eine Reihe (nächste zum Finger) klappt sie darunter groß auf (`renderPlanReihe`, eine durchgehende Zeile zum Wischen in der Reihenfolge, wie man sie vor sich sieht; sie springt zum getippten Platz, ein Rahmen im Plan zeigt den sichtbaren Teil), Tipp auf den großen Kasten öffnet das Volk. Am Computer öffnet ein Klick auf den Kasten im Plan direkt.
 - Immer zwei Kästen stehen auf einer Palette (1+2, 3+4 …): Lücke nach jedem Paar (`planPos`), im großen Bild ein Balken unter dem Paar.
 - Neue Pläne kommen als Code in die App: „Grundriss einfügen“ in der Standansicht (`planEinfuegen`) oder Link `#plan=…` (`planUebernehmen`, beide mit Rückfrage). Links aus Chat-Apps landen am Handy oft in deren eigenem Browser ohne Anmeldung, deshalb lieber den Code schicken. **Pläne und Standortnamen nicht ins Repo schreiben**, es ist öffentlich.
 
