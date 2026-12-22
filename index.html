@@ -2010,7 +2010,7 @@ function openForm(typ,ids){
   pendingIds=ids;
   const isMass=ids.length>1,v=voelker.find(v=>v.id===ids[0]),sub=isMass?'':(v?v.name+' · '+v.ort:'');
   if(typ==='inspektion'){document.getElementById('insp-sub').textContent=sub;setMI('insp-multi',ids);document.getElementById('insp-datum').value=today();resetInsp();openModal('modal-inspektion');setTimeout(()=>{updAblBtn();const m=document.querySelector('#modal-inspektion .modal');if(m)m.scrollTop=0;},80);}
-  else if(typ==='varroa'){document.getElementById('varroa-sub').textContent=sub;setMI('varroa-multi',ids);document.getElementById('varroa-datum').value=today();document.getElementById('varroa-mittel').value='Oxalsäure (Verdampfung)';document.getElementById('varroa-dosis').value='2 mg';document.getElementById('varroa-notiz').value='';updVarroaHint();openModal('modal-varroa');}
+  else if(typ==='varroa'){document.getElementById('varroa-sub').textContent=sub;setMI('varroa-multi',ids);document.getElementById('varroa-datum').value=today();document.getElementById('varroa-mittel').value='Oxalsäure (Verdampfung)';document.getElementById('varroa-dosis').value='';document.getElementById('varroa-notiz').value='';updVarroaHint();openModal('modal-varroa');}
   else if(typ==='diagnose'){openDiagnoseForm(ids,sub);}
   else if(typ==='tub'){openTubForm(ids[0]);}
   else if(typ==='ernte'){document.getElementById('ernte-sub').textContent=sub;setMI('ernte-multi',ids);document.getElementById('ernte-datum').value=today();document.getElementById('ernte-menge').value='';document.getElementById('ernte-notiz').value='';openModal('modal-ernte');}
@@ -2023,7 +2023,9 @@ function openForm(typ,ids){
 
 /* ---------- Gemülldiagnose: Formular & Speichern ---------- */
 let _diagMode=null,_diagCtx=null,_diagTargets=[];
-window.updVarroaHint=()=>{const m=document.getElementById('varroa-mittel').value;document.getElementById('varroa-as-hint').style.display=m.indexOf('Ameisensäure')===0?'block':'none';};
+// Vorgabe-Dosis je Mittel; ohne Vorgabe bleibt das Feld leer (das Bestandsbuch nimmt dann die Menge vom gekauften Mittel). Selbst Eingetipptes bleibt stehen.
+const DOSIS_VORGABE={'Oxalsäure (Verdampfung)':'2 g'};
+window.updVarroaHint=()=>{const m=document.getElementById('varroa-mittel').value,ds=document.getElementById('varroa-dosis');if(!ds.value.trim()||Object.values(DOSIS_VORGABE).includes(ds.value.trim()))ds.value=DOSIS_VORGABE[m]||'';document.getElementById('varroa-as-hint').style.display=m.indexOf('Ameisensäure')===0?'block':'none';};
 function openDiagnoseForm(ids,sub){
   document.getElementById('diag-sub').textContent=sub;setMI('diag-multi',ids);
   const info=document.getElementById('diag-info'),mStart=document.getElementById('diag-mode-start'),mCount=document.getElementById('diag-mode-count');
