@@ -17,6 +17,9 @@ self.addEventListener('activate',e=>{
   e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
 });
 
+// Die App fragt beim Zurückkommen aus dem Hintergrund nach, dabei lädt der Browser nämlich nichts neu
+self.addEventListener('message',e=>{if(e.data==='nach-update-sehen')e.waitUntil(appHolen().catch(()=>{}));});
+
 self.addEventListener('fetch',e=>{
   const r=e.request;
   if(r.method!=='GET')return;
