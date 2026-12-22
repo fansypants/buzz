@@ -1433,7 +1433,7 @@ function renderVL(){
 
 /* ---------- Grundriss des Stands ----------
    Fest gespeichert in standorte.plan, aus der Sicht beim Hingehen gezeichnet:
-   {w,h,blick:'Süden', reihen:[{k:'SO',n:10,x,y,a,d}], wald:['x,y x,y …'], huetten:[{x,y,b,t,a,text}], strassen:[{p:'x,y x,y …',b:Breite,art:'' | 'kies' (ohne Mittellinie) | 'feld' (zwei Fahrspuren) | 'bach'}], baeume:[{x,y,r}]}
+   {w,h,blick:'Süden', reihen:[{k:'SO',n:10,x,y,a,d}], wald:['x,y x,y …'], huetten:[{x,y,b,t,a,text,ta:Winkel der Schrift}], strassen:[{p:'x,y x,y …',b:Breite,art:'' | 'kies' (ohne Mittellinie) | 'feld' (zwei Fahrspuren) | 'bach'}], baeume:[{x,y,r}]}
    Reihe: k = Kürzel im Volksnamen, n = Plätze, x/y = Mitte von Platz 1, a = Winkel (0 = Flugloch nach unten), d = 1/-1 Zählrichtung.
    Wer wo steht, ergibt sich aus den Volksnamen („SO 6b“ → Reihe SO, Platz 6). Zusätzliche Völker am Platz stehen dahinter. */
 let _planOrt=null,_planReihe=-1,_planZiel=0,_planX=0; // aufgeklappte Reihe, Platz zum Hinspringen, zuletzt gewischte Stelle
@@ -1441,7 +1441,8 @@ let _planOrt=null,_planReihe=-1,_planZiel=0,_planX=0; // aufgeklappte Reihe, Pla
 const planPos=i=>(i-1)*27.5+Math.floor((i-1)/2)*5.6;
 // Am Handy sind die Kästen im Plan zu klein zum Treffen: dort klappt ein Tipp die Reihe groß auf
 const planKlein=sv=>{const b=sv.getBoundingClientRect();return b.width<600;};
-const PLAN_WEGE=['','kies','feld','bach'];
+// Kann der Plan etwas Neues, PLAN_V erhöhen und im Code als „v“ mitgeben: ältere Versionen lehnen ihn dann ab, statt es still zu verlieren
+const PLAN_V=2,PLAN_WEGE=['','kies','feld','bach'];
 function planPruefen(p){
   const z=(x,a,b)=>typeof x==='number'&&isFinite(x)&&x>=a&&x<=b,txt=(x,l)=>typeof x==='string'&&x.length<=l;
   if(!p||typeof p!=='object'||!z(p.w,100,2000)||!z(p.h,100,2000)||!Array.isArray(p.reihen)||!p.reihen.length||p.reihen.length>12)return null;
@@ -1449,8 +1450,8 @@ function planPruefen(p){
   if(!Array.isArray(str)||str.length>8||!str.every(q=>q&&txt(q.p,600)&&/^[-\d., ]+$/.test(q.p)&&z(q.b,4,80)))return null;
   if(!Array.isArray(wald)||wald.length>8||!Array.isArray(hu)||hu.length>8)return null;
   if(!p.reihen.every(r=>r&&txt(r.k,20)&&r.k&&Number.isInteger(r.n)&&z(r.n,1,40)&&z(r.x,-100,2100)&&z(r.y,-100,2100)&&z(r.a,-360,360)&&(r.d===1||r.d===-1)))return null;
-  if(!wald.every(w=>txt(w,600)&&/^[-\d., ]+$/.test(w))||!hu.every(h=>h&&[h.x,h.y,h.b,h.t].every(q=>z(q,-100,2100))&&z(h.a||0,-360,360)&&txt(h.text||'',20)))return null;
-  return {w:p.w,h:p.h,blick:txt(p.blick,20)?p.blick:'',reihen:p.reihen.map(r=>({k:r.k,n:r.n,x:r.x,y:r.y,a:r.a,d:r.d})),wald:[...wald],huetten:hu.map(h=>({x:h.x,y:h.y,b:h.b,t:h.t,a:h.a||0,text:h.text||''})),strassen:str.map(q=>({p:q.p,b:q.b,art:PLAN_WEGE.includes(q.art)?q.art:''})),baeume:bm.map(q=>({x:q.x,y:q.y,r:q.r}))};
+  if(!wald.every(w=>txt(w,600)&&/^[-\d., ]+$/.test(w))||!hu.every(h=>h&&[h.x,h.y,h.b,h.t].every(q=>z(q,-100,2100))&&z(h.a||0,-360,360)&&z(h.ta||0,-360,360)&&txt(h.text||'',20)))return null;
+  return {w:p.w,h:p.h,blick:txt(p.blick,20)?p.blick:'',reihen:p.reihen.map(r=>({k:r.k,n:r.n,x:r.x,y:r.y,a:r.a,d:r.d})),wald:[...wald],huetten:hu.map(h=>({x:h.x,y:h.y,b:h.b,t:h.t,a:h.a||0,text:h.text||'',ta:h.ta||0})),strassen:str.map(q=>({p:q.p,b:q.b,art:PLAN_WEGE.includes(q.art)?q.art:''})),baeume:bm.map(q=>({x:q.x,y:q.y,r:q.r}))};
 }
 function planFarbe(v){
   const st=volkStatus(v),t=today(),af=aufgaben.filter(a=>a.volkId===v.id&&!a.done);
@@ -1471,7 +1472,7 @@ function renderPlan(vv){
     const drin=(x,y)=>{let c=false;for(let i=0,j=q.length-1;i<q.length;j=i++)if((q[i][1]>y)!==(q[j][1]>y)&&x<(q[j][0]-q[i][0])*(y-q[i][1])/(q[j][1]-q[i][1])+q[i][0])c=!c;return c;};
     for(let y=-6,z=0;y<p.h+20;y+=25,z++)for(let x=(z%2)*15-4;x<p.w+20;x+=30){n++;if(drin(x,y))h+='<circle class="pl-w" cx="'+x+'" cy="'+y+'" r="'+f(17+(n*7%4)*1.2)+'"/>';}});
   p.baeume.forEach(q=>{h+='<circle class="pl-bm" cx="'+q.x+'" cy="'+q.y+'" r="'+q.r+'"/><circle class="pl-bs" cx="'+q.x+'" cy="'+q.y+'" r="'+f(q.r*.16)+'"/>';});
-  p.huetten.forEach(u=>{h+='<g transform="translate('+u.x+' '+u.y+')"><rect class="pl-h" transform="rotate('+u.a+')" x="'+(-u.b/2)+'" y="'+(-u.t/2)+'" width="'+u.b+'" height="'+u.t+'" rx="4"/><text font-size="17">'+esc(u.text)+'</text></g>';});
+  p.huetten.forEach(u=>{h+='<g transform="translate('+u.x+' '+u.y+')"><rect class="pl-h" transform="rotate('+u.a+')" x="'+(-u.b/2)+'" y="'+(-u.t/2)+'" width="'+u.b+'" height="'+u.t+'" rx="4"/><text font-size="17"'+(u.ta?' transform="rotate('+u.ta+')"':'')+'>'+esc(u.text)+'</text></g>';});
   const kasten=(x,y,a,v,t,platz)=>'<g class="pl-k '+(v?planFarbe(v)+(selectMode&&selectedIds.has(v.id)?' sel':''):'leer')+'" role="button" tabindex="0" aria-label="'+esc(v?v.name:platz+', leerer Platz')+'" '+(v?'data-v="'+esc(v.id)+'"':'data-leer="'+esc(platz)+'"')+' transform="translate('+f(x)+' '+f(y)+')"><rect transform="rotate('+a+')" x="-13" y="-13" width="26" height="26" rx="4"/><text font-size="'+(t.length>2?13:17)+'">'+esc(t)+'</text></g>';
   p.reihen.forEach((r,ri)=>{
     const w=r.a*Math.PI/180,c=Math.cos(w),s=Math.sin(w),L=planPos(r.n),k=r.k.toLowerCase();belegt.push([]);
@@ -1540,8 +1541,8 @@ let _planLink='';
 function planLinkMerken(){const m=location.hash.match(/^#plan=([\w-]+)$/);if(!m)return;_planLink=m[1];history.replaceState(history.state,'',location.pathname+location.search);if(_live)planUebernehmen();}
 async function planUebernehmen(){
   if(!_planLink||!_live)return;const c=_planLink;_planLink='';let ort='',p=null,neuer=false;
-  try{const d=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(c.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0))));ort=String(d.ort||'');p=planPruefen(d.plan);neuer=!!p&&(d.plan.strassen||[]).some(q=>q.art&&!PLAN_WEGE.includes(q.art));}catch(_){}
-  if(!p){alert('Der Link mit dem Grundriss ist kaputt.');return;}
+  try{const d=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(c.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0))));ort=String(d.ort||'');p=planPruefen(d.plan);neuer=(+d.v||1)>PLAN_V||!!p&&(d.plan.strassen||[]).some(q=>q.art&&!PLAN_WEGE.includes(q.art));}catch(_){}
+  if(!p&&!neuer){alert('Der Link mit dem Grundriss ist kaputt.');return;}
   if(neuer){alert('Dieser Grundriss braucht eine neuere Version von Buzz. Mach Buzz einmal ganz zu und wieder auf und füg den Code dann nochmal ein.');return;}
   // Name etwas anders geschrieben („Hof Wiese“ / „Hofwiese“)? Sonst den gerade offenen Stand anbieten.
   const gl=x=>x.toLowerCase().replace(/[^a-zäöüß0-9]/g,''),im=ort;
