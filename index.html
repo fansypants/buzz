@@ -196,7 +196,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 .plan-fuss i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
 .plan .pl-r { cursor:pointer; outline:none; } .plan .pl-r:focus-visible .pl-b, .plan .pl-r.an .pl-b { fill:var(--green); fill-opacity:.32; }
 .plan .pl-s { fill:none; stroke:var(--green); stroke-width:3.5; pointer-events:none; }
-.plan .pl-st { fill:none; stroke:color-mix(in srgb,var(--text2) 28%,var(--bg)); stroke-linejoin:round; } .plan .pl-fw { fill:none; stroke:color-mix(in srgb,#8A6A3A 50%,var(--bg)); stroke-linejoin:round; } .plan .pl-fm { fill:none; stroke:color-mix(in srgb,#5E8A5A 30%,var(--bg)); stroke-linejoin:round; } .plan .pl-sm { fill:none; stroke:var(--bg); stroke-width:2; stroke-dasharray:12 9; }
+.plan .pl-st { fill:none; stroke:color-mix(in srgb,var(--text2) 28%,var(--bg)); stroke-linejoin:round; } .plan .pl-bm { fill:#5E8A5A; fill-opacity:.5; stroke:#5E8A5A; stroke-width:2; } .plan .pl-bs { fill:#8A6A3A; } .plan .pl-ba { fill:none; stroke:color-mix(in srgb,#3F86B8 60%,var(--bg)); stroke-linejoin:round; stroke-linecap:round; } .plan .pl-fw { fill:none; stroke:color-mix(in srgb,#8A6A3A 50%,var(--bg)); stroke-linejoin:round; } .plan .pl-fm { fill:none; stroke:color-mix(in srgb,#5E8A5A 30%,var(--bg)); stroke-linejoin:round; } .plan .pl-sm { fill:none; stroke:var(--bg); stroke-width:2; stroke-dasharray:12 9; }
 .plan .pl-p { fill:#8A7660; fill-opacity:.5; }
 .plan-gross { border-top:1px solid var(--border); padding:10px 12px 12px; }
 .pg-kopf { display:flex; align-items:center; justify-content:space-between; font-size:16px; font-weight:600; margin-bottom:8px; }
@@ -1433,7 +1433,7 @@ function renderVL(){
 
 /* ---------- Grundriss des Stands ----------
    Fest gespeichert in standorte.plan, aus der Sicht beim Hingehen gezeichnet:
-   {w,h,blick:'Süden', reihen:[{k:'SO',n:10,x,y,a,d}], wald:['x,y x,y …'], huetten:[{x,y,b,t,a,text}], strassen:[{p:'x,y x,y …',b:Breite,art:'' | 'kies' (ohne Mittellinie) | 'feld' (zwei Fahrspuren)}]}
+   {w,h,blick:'Süden', reihen:[{k:'SO',n:10,x,y,a,d}], wald:['x,y x,y …'], huetten:[{x,y,b,t,a,text}], strassen:[{p:'x,y x,y …',b:Breite,art:'' | 'kies' (ohne Mittellinie) | 'feld' (zwei Fahrspuren) | 'bach'}], baeume:[{x,y,r}]}
    Reihe: k = Kürzel im Volksnamen, n = Plätze, x/y = Mitte von Platz 1, a = Winkel (0 = Flugloch nach unten), d = 1/-1 Zählrichtung.
    Wer wo steht, ergibt sich aus den Volksnamen („SO 6b“ → Reihe SO, Platz 6). Zusätzliche Völker am Platz stehen dahinter. */
 let _planOrt=null,_planReihe=-1,_planZiel=0,_planX=0; // aufgeklappte Reihe, Platz zum Hinspringen, zuletzt gewischte Stelle
@@ -1441,14 +1441,16 @@ let _planOrt=null,_planReihe=-1,_planZiel=0,_planX=0; // aufgeklappte Reihe, Pla
 const planPos=i=>(i-1)*27.5+Math.floor((i-1)/2)*5.6;
 // Am Handy sind die Kästen im Plan zu klein zum Treffen: dort klappt ein Tipp die Reihe groß auf
 const planKlein=sv=>{const b=sv.getBoundingClientRect();return b.width<600;};
+const PLAN_WEGE=['','kies','feld','bach'];
 function planPruefen(p){
   const z=(x,a,b)=>typeof x==='number'&&isFinite(x)&&x>=a&&x<=b,txt=(x,l)=>typeof x==='string'&&x.length<=l;
   if(!p||typeof p!=='object'||!z(p.w,100,2000)||!z(p.h,100,2000)||!Array.isArray(p.reihen)||!p.reihen.length||p.reihen.length>12)return null;
-  const wald=p.wald||[],hu=p.huetten||[],str=p.strassen||[];if(!Array.isArray(str)||str.length>8||!str.every(q=>q&&txt(q.p,600)&&/^[-\d., ]+$/.test(q.p)&&z(q.b,4,80)))return null;
+  const wald=p.wald||[],hu=p.huetten||[],str=p.strassen||[],bm=p.baeume||[];if(!Array.isArray(bm)||bm.length>30||!bm.every(q=>q&&z(q.x,-100,2100)&&z(q.y,-100,2100)&&z(q.r,4,120)))return null;
+  if(!Array.isArray(str)||str.length>8||!str.every(q=>q&&txt(q.p,600)&&/^[-\d., ]+$/.test(q.p)&&z(q.b,4,80)))return null;
   if(!Array.isArray(wald)||wald.length>8||!Array.isArray(hu)||hu.length>8)return null;
   if(!p.reihen.every(r=>r&&txt(r.k,20)&&r.k&&Number.isInteger(r.n)&&z(r.n,1,40)&&z(r.x,-100,2100)&&z(r.y,-100,2100)&&z(r.a,-360,360)&&(r.d===1||r.d===-1)))return null;
   if(!wald.every(w=>txt(w,600)&&/^[-\d., ]+$/.test(w))||!hu.every(h=>h&&[h.x,h.y,h.b,h.t].every(q=>z(q,-100,2100))&&z(h.a||0,-360,360)&&txt(h.text||'',20)))return null;
-  return {w:p.w,h:p.h,blick:txt(p.blick,20)?p.blick:'',reihen:p.reihen.map(r=>({k:r.k,n:r.n,x:r.x,y:r.y,a:r.a,d:r.d})),wald:[...wald],huetten:hu.map(h=>({x:h.x,y:h.y,b:h.b,t:h.t,a:h.a||0,text:h.text||''})),strassen:str.map(q=>({p:q.p,b:q.b,art:['kies','feld'].includes(q.art)?q.art:''}))};
+  return {w:p.w,h:p.h,blick:txt(p.blick,20)?p.blick:'',reihen:p.reihen.map(r=>({k:r.k,n:r.n,x:r.x,y:r.y,a:r.a,d:r.d})),wald:[...wald],huetten:hu.map(h=>({x:h.x,y:h.y,b:h.b,t:h.t,a:h.a||0,text:h.text||''})),strassen:str.map(q=>({p:q.p,b:q.b,art:PLAN_WEGE.includes(q.art)?q.art:''})),baeume:bm.map(q=>({x:q.x,y:q.y,r:q.r}))};
 }
 function planFarbe(v){
   const st=volkStatus(v),t=today(),af=aufgaben.filter(a=>a.volkId===v.id&&!a.done);
@@ -1461,13 +1463,14 @@ function renderPlan(vv){
   if(_planOrt!==activeStandort){_planOrt=activeStandort;_planReihe=-1;}
   el.hidden=!p;if(!p)return;
   const esc=x=>awEsc(x).replace(/"/g,'&quot;'),f=x=>x.toFixed(1),da=new Set(),belegt=[];let h='';
-  // Straßen: Feldwege zuunterst, dann alle Flächen, dann die Mittellinien, damit Einmündungen sauber aussehen
-  const weg=(q,k,b)=>{h+='<polyline class="'+k+'" points="'+q.p+'"'+(b?' stroke-width="'+f(b)+'"':'')+'/>';},feld=p.strassen.filter(q=>q.art==='feld'),str=p.strassen.filter(q=>q.art!=='feld');
-  feld.forEach(q=>weg(q,'pl-fw',q.b));feld.forEach(q=>weg(q,'pl-fm',q.b*.42));str.forEach(q=>weg(q,'pl-st',q.b));str.filter(q=>!q.art).forEach(q=>weg(q,'pl-sm'));
+  // Bäche und Straßen: Bäche und Feldwege zuunterst, dann alle Flächen, dann die Mittellinien, damit Einmündungen sauber aussehen
+  const weg=(q,k,b)=>{h+='<polyline class="'+k+'" points="'+q.p+'"'+(b?' stroke-width="'+f(b)+'"':'')+'/>';},feld=p.strassen.filter(q=>q.art==='feld'),str=p.strassen.filter(q=>q.art!=='feld'&&q.art!=='bach');
+  p.strassen.filter(q=>q.art==='bach').forEach(q=>weg(q,'pl-ba',q.b));feld.forEach(q=>weg(q,'pl-fw',q.b));feld.forEach(q=>weg(q,'pl-fm',q.b*.42));str.forEach(q=>weg(q,'pl-st',q.b));str.filter(q=>!q.art).forEach(q=>weg(q,'pl-sm'));
   // Wald: Kreise auf einem Raster innerhalb der Fläche
   p.wald.forEach(w=>{const q=w.trim().split(/\s+/).map(a=>a.split(',').map(Number)).filter(a=>a.length===2&&a.every(isFinite));let n=0;
     const drin=(x,y)=>{let c=false;for(let i=0,j=q.length-1;i<q.length;j=i++)if((q[i][1]>y)!==(q[j][1]>y)&&x<(q[j][0]-q[i][0])*(y-q[i][1])/(q[j][1]-q[i][1])+q[i][0])c=!c;return c;};
     for(let y=-6,z=0;y<p.h+20;y+=25,z++)for(let x=(z%2)*15-4;x<p.w+20;x+=30){n++;if(drin(x,y))h+='<circle class="pl-w" cx="'+x+'" cy="'+y+'" r="'+f(17+(n*7%4)*1.2)+'"/>';}});
+  p.baeume.forEach(q=>{h+='<circle class="pl-bm" cx="'+q.x+'" cy="'+q.y+'" r="'+q.r+'"/><circle class="pl-bs" cx="'+q.x+'" cy="'+q.y+'" r="'+f(q.r*.16)+'"/>';});
   p.huetten.forEach(u=>{h+='<g transform="translate('+u.x+' '+u.y+')"><rect class="pl-h" transform="rotate('+u.a+')" x="'+(-u.b/2)+'" y="'+(-u.t/2)+'" width="'+u.b+'" height="'+u.t+'" rx="4"/><text font-size="17">'+esc(u.text)+'</text></g>';});
   const kasten=(x,y,a,v,t,platz)=>'<g class="pl-k '+(v?planFarbe(v)+(selectMode&&selectedIds.has(v.id)?' sel':''):'leer')+'" role="button" tabindex="0" aria-label="'+esc(v?v.name:platz+', leerer Platz')+'" '+(v?'data-v="'+esc(v.id)+'"':'data-leer="'+esc(platz)+'"')+' transform="translate('+f(x)+' '+f(y)+')"><rect transform="rotate('+a+')" x="-13" y="-13" width="26" height="26" rx="4"/><text font-size="'+(t.length>2?13:17)+'">'+esc(t)+'</text></g>';
   p.reihen.forEach((r,ri)=>{
@@ -1536,9 +1539,10 @@ function renderPlanReihe(p,belegt){
 let _planLink='';
 function planLinkMerken(){const m=location.hash.match(/^#plan=([\w-]+)$/);if(!m)return;_planLink=m[1];history.replaceState(history.state,'',location.pathname+location.search);if(_live)planUebernehmen();}
 async function planUebernehmen(){
-  if(!_planLink||!_live)return;const c=_planLink;_planLink='';let ort='',p=null;
-  try{const d=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(c.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0))));ort=String(d.ort||'');p=planPruefen(d.plan);}catch(_){}
+  if(!_planLink||!_live)return;const c=_planLink;_planLink='';let ort='',p=null,neuer=false;
+  try{const d=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(c.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0))));ort=String(d.ort||'');p=planPruefen(d.plan);neuer=!!p&&(d.plan.strassen||[]).some(q=>q.art&&!PLAN_WEGE.includes(q.art));}catch(_){}
   if(!p){alert('Der Link mit dem Grundriss ist kaputt.');return;}
+  if(neuer){alert('Dieser Grundriss braucht eine neuere Version von Buzz. Mach Buzz einmal ganz zu und wieder auf und füg den Code dann nochmal ein.');return;}
   // Name etwas anders geschrieben („Hof Wiese“ / „Hofwiese“)? Sonst den gerade offenen Stand anbieten.
   const gl=x=>x.toLowerCase().replace(/[^a-zäöüß0-9]/g,''),im=ort;
   if(!standorteObj[ort])ort=Object.keys(standorteObj).find(x=>gl(x)===gl(im))||(document.getElementById('view-detail').style.display!=='none'&&standorteObj[activeStandort]?activeStandort:ort);
