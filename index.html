@@ -179,6 +179,23 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 .kal-knoepfe { display:flex; gap:8px; margin-bottom:12px; } .kal-knoepfe .btn-primary { flex:1; }
 .kal-hilfe { font-size:13px; line-height:1.5; color:var(--text2); background:var(--bg); border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px 12px; margin-bottom:6px; }
 .kal-hilfe strong { color:var(--text); }
+.plan { margin:0 0 14px; background:var(--bg); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; }
+.plan[hidden], .plan-ganz[hidden] { display:none; }
+.plan-roll { overflow:auto; -webkit-overflow-scrolling:touch; }
+.plan-roll svg { display:block; width:100%; height:auto; }
+.plan.nah .plan-roll svg { width:230%; }
+.plan text { font-family:inherit; font-weight:600; fill:var(--text); text-anchor:middle; dominant-baseline:central; pointer-events:none; }
+.plan .pl-w { fill:#5E8A5A; fill-opacity:.38; } .plan .pl-h { fill:#8A7660; fill-opacity:.45; } .plan .pl-b { fill:var(--text2); fill-opacity:.14; }
+.plan .pl-k { cursor:pointer; -webkit-tap-highlight-color:transparent; } .plan .pl-k:focus { outline:none; } .plan .pl-k:focus-visible rect { stroke:var(--green); stroke-width:4; } .plan .pl-k rect { fill:var(--bg); stroke:var(--text2); stroke-width:1.2; }
+.plan .leer rect { fill:transparent; stroke-dasharray:4 3; } .plan .leer text { fill:var(--text2); font-weight:400; }
+.plan .rot rect { fill:#A63D28; stroke:#A63D28; } .plan .rot text { fill:#fff; }
+.plan .gelb rect { fill:#F2C65A; stroke:#B8860B; } .plan .gelb text { fill:#3A2A05; }
+.plan .sel rect { stroke:var(--green); stroke-width:4; }
+.plan .pl-f { stroke:#B8860B; stroke-width:4; stroke-linecap:round; }
+.plan-fuss { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; padding:8px 12px; font-size:12.5px; color:var(--text2); border-top:1px solid var(--border); }
+.plan-fuss i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+.plan-ganz { margin-left:auto; }
+.plan-rest { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:0 12px 10px; font-size:13px; color:var(--text2); }
 .arch-knopf { display:block; margin:18px auto 90px; font:inherit; font-size:14px; color:var(--text2); background:none; border:none; padding:8px 12px; text-decoration:underline; cursor:pointer; }
 .arch-knopf[hidden] { display:none; }
 .arch-info { margin-top:10px; padding:10px 12px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:14px; line-height:1.5; color:var(--text2); }
@@ -507,6 +524,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
       <div class="section-header"><span class="section-title" id="detail-title"></span><div style="display:flex;gap:6px;"><button class="btn-sm dk-start" onclick="diktatStart()" title="Sprachdiktat für diesen Stand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><line x1="12" y1="17.5" x2="12" y2="21"/></svg>Diktat</button><button class="btn-primary" onclick="openAddVolkHere()">+ Volk</button></div></div>
       <div class="detail-ernte" id="detail-ernte"></div>
       <div class="detail-gps" id="detail-gps"></div>
+      <div class="plan" id="detail-plan" hidden><div class="plan-roll" id="plan-roll"></div><div class="plan-fuss"><span id="plan-blick"></span><span><i style="background:#A63D28"></i>jetzt</span><span><i style="background:#F2C65A"></i>steht an</span><button class="btn-sm plan-ganz" id="plan-ganz" onclick="planNah(false)" hidden>Ganzer Stand</button></div><div class="plan-rest" id="plan-rest" hidden></div></div>
       <div class="card" style="margin-bottom:160px;"><div id="voelker-list"></div></div>
     </div>
     <div id="view-volk" style="display:none;">
@@ -1034,7 +1052,7 @@ const _da=new Set(); // welche der vier Sammlungen schon da sind
 function startL(){
   stopListeners();_da.clear();_live=false;
   let fehler=false;
-  const c=name=>{_da.add(name);if(_da.size<4)return;hideL();if(!fehler){_live=true;_ausSb=false;_liveOk();sbBald();}renderAll();};
+  const c=name=>{_da.add(name);if(_da.size<4)return;hideL();if(!fehler){_live=true;_ausSb=false;_liveOk();sbBald();}renderAll();if(_planLink)setTimeout(planUebernehmen,50);};
   const err=name=>e=>{console.error(e);fehler=true;if(name==='voelker')setSS('offline');c(name);};
   // Leere Antwort nur aus dem lokalen Speicher (z. B. vom Handy geleert), Schnellstart hat aber Daten: auf den Server warten
   const leer=(name,s)=>_ausSb&&!_da.has(name)&&s.empty&&s.metadata.fromCache;
@@ -1342,6 +1360,7 @@ function renderVL(){
   const el=document.getElementById('voelker-list'),vv=alpha(voelker.filter(v=>v.ort===activeStandort),'name'),off=aufgaben.filter(a=>!a.done);
   document.getElementById('detail-title').textContent=activeStandort+' ('+vv.length+')';
   renderGpsZeile();{const j=String(new Date().getFullYear()),er=((standorteObj[activeStandort]||{}).ernten||[]).filter(x=>String(x.datum||'').startsWith(j));document.getElementById('detail-ernte').textContent=er.length?'Ernte '+j+': '+er.reduce((a,x)=>a+(+x.eimer||0),0)+' Eimer':'';}
+  renderPlan(vv);
   if(!vv.length){el.innerHTML='<div class="empty-state">Noch keine Völker.</div>';return;}
   el.innerHTML=vv.map(v=>{
     const auf=off.filter(a=>a.volkId===v.id).length,dring=off.filter(a=>a.dringend&&a.volkId===v.id).length;
@@ -1392,6 +1411,87 @@ function renderVL(){
     });
   });
 }
+
+/* ---------- Grundriss des Stands ----------
+   Fest gespeichert in standorte.plan, aus der Sicht beim Hingehen gezeichnet:
+   {w,h,blick:'Süden', reihen:[{k:'SO',n:10,x,y,a,d}], wald:['x,y x,y …'], huetten:[{x,y,b,t,a,text}]}
+   Reihe: k = Kürzel im Volksnamen, n = Plätze, x/y = Mitte von Platz 1, a = Winkel (0 = Flugloch nach unten), d = 1/-1 Zählrichtung.
+   Wer wo steht, ergibt sich aus den Volksnamen („SO 6b“ → Reihe SO, Platz 6). Zusätzliche Völker am Platz stehen dahinter. */
+let _planOrt=null,_planNah=false;
+function planPruefen(p){
+  const z=(x,a,b)=>typeof x==='number'&&isFinite(x)&&x>=a&&x<=b,txt=(x,l)=>typeof x==='string'&&x.length<=l;
+  if(!p||typeof p!=='object'||!z(p.w,100,2000)||!z(p.h,100,2000)||!Array.isArray(p.reihen)||!p.reihen.length||p.reihen.length>12)return null;
+  const wald=p.wald||[],hu=p.huetten||[];if(!Array.isArray(wald)||wald.length>8||!Array.isArray(hu)||hu.length>8)return null;
+  if(!p.reihen.every(r=>r&&txt(r.k,20)&&r.k&&Number.isInteger(r.n)&&z(r.n,1,40)&&z(r.x,-100,2100)&&z(r.y,-100,2100)&&z(r.a,-360,360)&&(r.d===1||r.d===-1)))return null;
+  if(!wald.every(w=>txt(w,600)&&/^[-\d., ]+$/.test(w))||!hu.every(h=>h&&[h.x,h.y,h.b,h.t].every(q=>z(q,-100,2100))&&z(h.a||0,-360,360)&&txt(h.text||'',20)))return null;
+  return {w:p.w,h:p.h,blick:txt(p.blick,20)?p.blick:'',reihen:p.reihen.map(r=>({k:r.k,n:r.n,x:r.x,y:r.y,a:r.a,d:r.d})),wald:[...wald],huetten:hu.map(h=>({x:h.x,y:h.y,b:h.b,t:h.t,a:h.a||0,text:h.text||''}))};
+}
+function planFarbe(v){
+  const st=volkStatus(v),t=today(),af=aufgaben.filter(a=>a.volkId===v.id&&!a.done);
+  const li=eintraege.filter(e=>e.volkId===v.id&&e.typ==='inspektion').sort((a,b)=>(b.datum||'').localeCompare(a.datum||''))[0];
+  if(st==='Kritisch'||(li&&li.weisel==='ja')||af.some(istDringend))return'rot';
+  return st==='Beobachten'||af.some(a=>!a.datum||a.datum<=t)?'gelb':'';
+}
+function renderPlan(vv){
+  const el=document.getElementById('detail-plan'),p=planPruefen((standorteObj[activeStandort]||{}).plan);
+  if(_planOrt!==activeStandort){_planOrt=activeStandort;_planNah=false;el.classList.remove('nah');document.getElementById('plan-ganz').hidden=true;}
+  el.hidden=!p;if(!p)return;
+  const esc=x=>awEsc(x).replace(/"/g,'&quot;'),f=x=>x.toFixed(1),S=30,da=new Set();let h='';
+  // Wald: Kreise auf einem Raster innerhalb der Fläche
+  p.wald.forEach(w=>{const q=w.trim().split(/\s+/).map(a=>a.split(',').map(Number)).filter(a=>a.length===2&&a.every(isFinite));let n=0;
+    const drin=(x,y)=>{let c=false;for(let i=0,j=q.length-1;i<q.length;j=i++)if((q[i][1]>y)!==(q[j][1]>y)&&x<(q[j][0]-q[i][0])*(y-q[i][1])/(q[j][1]-q[i][1])+q[i][0])c=!c;return c;};
+    for(let y=-6,z=0;y<p.h+20;y+=25,z++)for(let x=(z%2)*15-4;x<p.w+20;x+=30){n++;if(drin(x,y))h+='<circle class="pl-w" cx="'+x+'" cy="'+y+'" r="'+f(17+(n*7%4)*1.2)+'"/>';}});
+  p.huetten.forEach(u=>{h+='<g transform="translate('+u.x+' '+u.y+')"><rect class="pl-h" transform="rotate('+u.a+')" x="'+(-u.b/2)+'" y="'+(-u.t/2)+'" width="'+u.b+'" height="'+u.t+'" rx="4"/><text font-size="17">'+esc(u.text)+'</text></g>';});
+  const kasten=(x,y,a,v,t,platz)=>'<g class="pl-k '+(v?planFarbe(v)+(selectMode&&selectedIds.has(v.id)?' sel':''):'leer')+'" role="button" tabindex="0" aria-label="'+esc(v?v.name:platz+', leerer Platz')+'" '+(v?'data-v="'+esc(v.id)+'"':'data-leer="'+esc(platz)+'"')+' transform="translate('+f(x)+' '+f(y)+')"><rect transform="rotate('+a+')" x="-13.5" y="-13.5" width="27" height="27" rx="4"/><text font-size="'+(t.length>2?13.5:17)+'">'+esc(t)+'</text></g>';
+  p.reihen.forEach(r=>{
+    const w=r.a*Math.PI/180,c=Math.cos(w),s=Math.sin(w),L=(r.n-1)*S,k=r.k.toLowerCase();
+    h+='<rect class="pl-b" transform="translate('+r.x+' '+r.y+') rotate('+r.a+')" x="'+(r.d>0?-19:-L-19)+'" y="-19" width="'+(L+38)+'" height="47" rx="4"/>';
+    for(let i=1;i<=r.n;i++){
+      const o=(i-1)*S*r.d,x=r.x+o*c,y=r.y+o*s;
+      const hier=vv.map(v=>{const m=String(v.name||'').trim().match(/^(.*?)\s*(\d+)\s*([a-z]*)$/i);return m&&m[1].toLowerCase()===k&&+m[2]===i?{v,z:m[3]}:null;}).filter(Boolean).sort((a,b)=>a.z.localeCompare(b.z));
+      h+='<path class="pl-f" d="M-7.5 21h15" transform="translate('+f(x)+' '+f(y)+') rotate('+r.a+')"/>';
+      if(!hier.length)h+=kasten(x,y,r.a,null,String(i),r.k+' '+i);
+      hier.forEach((q,j)=>{da.add(q.v.id);h+=kasten(x+s*S*j,y-c*S*j,r.a,q.v,i+q.z,'');});
+    }
+    const m=L/2*r.d,tx=r.x+m*c-s*44,ty=r.y+m*s+c*44;
+    h+='<text font-size="21" x="'+f(tx)+'" y="'+f(ty)+'"'+(s<-.5?' style="text-anchor:start"':s>.5?' style="text-anchor:end"':'')+'>'+esc(r.k)+(r.n>1?' 1–'+r.n:' 1')+'</text>';
+  });
+  document.getElementById('plan-roll').innerHTML='<svg viewBox="0 0 '+p.w+' '+p.h+'" role="group" aria-label="Grundriss">'+h+'</svg>';
+  document.getElementById('plan-blick').textContent='↑ Du kommst von hier'+(p.blick?' ('+p.blick+')':'');
+  const rest=vv.filter(v=>!da.has(v.id)),re=document.getElementById('plan-rest');re.hidden=!rest.length;
+  re.innerHTML=rest.length?'Nicht im Plan: '+rest.map(v=>'<button class="btn-sm" data-v="'+esc(v.id)+'">'+esc(v.name)+'</button>').join(''):'';
+}
+window.planNah=(an,x,y)=>{
+  _planNah=an;const el=document.getElementById('detail-plan'),ro=document.getElementById('plan-roll');
+  el.classList.toggle('nah',an);document.getElementById('plan-ganz').hidden=!an;
+  ro.scrollLeft=an?x*ro.scrollWidth-ro.clientWidth/2:0;
+};
+(()=>{
+  const el=document.getElementById('detail-plan');
+  const tipp=e=>{
+    const k=e.target.closest('[data-v],[data-leer]'),sv=el.querySelector('svg');
+    // Kästen am Handy zu klein zum Treffen: erster Tipp vergrößert die Stelle, danach öffnet jeder Tipp direkt
+    if(sv&&sv.contains(e.target)&&!_planNah){const b=sv.getBoundingClientRect();
+      if(b.width/sv.viewBox.baseVal.width<1&&b.width<600){const q=k?k.getBoundingClientRect():null;planNah(true,((q?q.left+q.width/2:e.clientX)-b.left)/b.width);return;}}
+    if(!k)return;
+    if(k.dataset.v){if(selectMode)togSel(k.dataset.v);else showVolkDetail(k.dataset.v);}
+    else if(!selectMode){openAddVolkHere();document.getElementById('v-name').value=k.dataset.leer;}
+  };
+  el.addEventListener('click',tipp);
+  el.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest('.pl-k')){e.preventDefault();tipp(e);}});
+})();
+/* Grundriss übernehmen: Link „…/buzz/#plan=<base64url von {ort,plan}>“. Der Plan steht nur im Link und in Firestore, nicht im öffentlichen Repo. */
+let _planLink='';
+function planLinkMerken(){const m=location.hash.match(/^#plan=([\w-]+)$/);if(!m)return;_planLink=m[1];history.replaceState(history.state,'',location.pathname+location.search);if(_live)planUebernehmen();}
+async function planUebernehmen(){
+  if(!_planLink||!_live)return;const c=_planLink;_planLink='';let ort='',p=null;
+  try{const d=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(c.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0))));ort=String(d.ort||'');p=planPruefen(d.plan);}catch(_){}
+  if(!p){alert('Der Link mit dem Grundriss ist kaputt.');return;}
+  if(!standorteObj[ort]){alert('Den Stand „'+ort.slice(0,60)+'“ gibt es hier nicht.');return;}
+  if(!confirm('Grundriss für den Stand '+ort+' übernehmen?'+(standorteObj[ort].plan?' Der bisherige wird ersetzt.':'')))return;
+  setSS('syncing');await updateDoc(ud('standorte',ort),{plan:p});setSS('ok');showStandortDetail(ort);
+}
+window.addEventListener('hashchange',planLinkMerken);planLinkMerken();
 
 /* ===================== AUSWERTUNG: renderAuswertung ===================== */
 function renderAuswertung(){

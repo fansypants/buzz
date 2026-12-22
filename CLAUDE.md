@@ -37,7 +37,7 @@ Live: https://fansypants.github.io/buzz/ – GitHub Pages aus `main` (Root). Was
 
 Alles nutzerbezogen unter `users/{uid}/…`, Zugriff über `uc(name)` (Collection) und `ud(name, id)` (Dokument):
 
-- `standorte` – referenziert über den **Namen**: `volk.ort` ist der Standortname. Umbenennen muss alle Völker mitziehen. `ernten: [{datum, eimer}]` hält die Honigernte pro Stand (aus dem Diktat, angezeigt in der Standansicht). `gps: {lat, lng, gen, datum}` ist der Ort des Stands (`gen` = Messgenauigkeit in m). Einzelne Felder nur mit `updateDoc` ändern, ein `setDoc` auf einen bestehenden Stand löscht Ernten und GPS.
+- `standorte` – referenziert über den **Namen**: `volk.ort` ist der Standortname. Umbenennen muss alle Völker mitziehen. `ernten: [{datum, eimer}]` hält die Honigernte pro Stand (aus dem Diktat, angezeigt in der Standansicht). `gps: {lat, lng, gen, datum}` ist der Ort des Stands (`gen` = Messgenauigkeit in m). `plan` ist der Grundriss (Aufbau siehe Kommentar über `renderPlan`). Einzelne Felder nur mit `updateDoc` ändern, ein `setDoc` auf einen bestehenden Stand löscht Ernten, GPS und Grundriss.
 - `voelker` – `archiviert: true` heißt abgegangen. `voelkerAlle` enthält alle, `voelker` nur die aktiven.
 - `aufgaben` – `text`, `volkId` (leer = ohne Volk), `datum`, `done`, `erledigtAm` (abgehakt am; nur über `erledigt(ja)` setzen, 7 Tage danach wird gelöscht), `dringend`, optional `autoTyp` (`diagnose-ziehen`, `varroa-behandeln`, `tub-flugling`, `tub-brutling`, `diktat-klaerung`).
 - `arzneimittel` – gekaufte Varroa-Mittel fürs Bestandsbuch: `wirkstoff` (`Ameisensäure`, `Oxalsäure`, `Milchsäure`, `Thymol`, `Andere`), `datum` (Kauf), `praeparat`, `charge`, `beleg`, `lieferant`, `dosis` (Menge pro Volk, wenn die Behandlung keine hat), `wartezeit`, `menge`, `tierarzt`. Eigener Listener in `startL`, zählt nicht zu den vier, auf die `renderAll` wartet. Neue Collection: Die Firestore-Regeln müssen sie zulassen.
@@ -70,6 +70,13 @@ Feldnamen nie umbenennen oder umdeuten, ohne die bestehenden Dokumente mitzudenk
 - „Standort hier festlegen“ in der Standansicht (`gpsFestlegen`): misst bis zu 15 s, speichert die genaueste Messung, fragt nach bei mehr als ±60 m.
 - Beim Öffnen und beim Zurückkommen in die App (höchstens alle 30 s) misst `gpsSuchen` einmal, aber nur wenn mindestens ein Stand GPS hat. Stand im Umkreis von 150 m (+ Messungenauigkeit) → Hinweis oben in der Standortliste mit „Diktat starten“ / „Stand öffnen“. Zwei Stände ähnlich nah → Auswahl statt raten. Kein automatischer Sprung.
 - Diktat aus dem Hinweis sagt den Stand laut an (`diktatStart({gps:true})`).
+
+## Grundriss (`plan…`, `renderPlan` im Script)
+
+- Steht in der Standansicht über der Völkerliste, wenn der Stand ein Feld `plan` hat. Gezeichnet aus der Sicht beim Hingehen (nicht Norden oben), die Plätze sind fest, die Völker ergeben sich aus ihren Namen. Völker ohne passenden Platz stehen darunter unter „Nicht im Plan“, leere Plätze sind gestrichelt (antippen = Volk mit diesem Namen anlegen).
+- Farbe nur, wenn etwas ist (`planFarbe`): rot = kritisch, Weiselzelle bei der letzten Durchsicht oder dringende Aufgabe; gelb = beobachten oder Aufgabe fällig bzw. ohne Datum.
+- Am Handy vergrößert der erste Tipp die Stelle, danach öffnet jeder Tipp das Volk.
+- Neue Pläne kommen über einen Link `#plan=…` in die App (`planUebernehmen`, mit Rückfrage). **Pläne und Standortnamen nicht ins Repo schreiben**, es ist öffentlich.
 
 ## Sprachdiktat (`dk…` im Script)
 
