@@ -3800,6 +3800,10 @@ history.pushState(null,'',location.href);
 // Service Worker: hält App und Firebase-SDK vor, damit Buzz auch ohne Netz startet (siehe sw.js)
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='neue-version')document.getElementById('neu-hinweis').hidden=false;});
+  // Aus dem Hintergrund zurück (App war nie zu): höchstens einmal pro Minute nach einer neuen Version sehen
+  let zuletzt=Date.now();
+  document.addEventListener('visibilitychange',()=>{const c=navigator.serviceWorker.controller;
+    if(document.visibilityState==='visible'&&c&&navigator.onLine&&Date.now()-zuletzt>60000){zuletzt=Date.now();c.postMessage('nach-update-sehen');}});
   navigator.serviceWorker.register('sw.js').catch(e=>console.warn('Service Worker nicht registriert',e));
 }
 </script>
