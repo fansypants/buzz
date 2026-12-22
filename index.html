@@ -456,6 +456,15 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
   </div>
   <div id="arch-content" style="padding:0 16px 60px;"></div>
 </div>
+<div class="modal-overlay" id="modal-plan">
+  <div class="modal">
+    <div class="modal-title">Grundriss einfügen</div>
+    <div class="modal-subtitle">Kopier den Code aus dem Chat und füg ihn hier ein.</div>
+    <div class="form-row"><label class="form-label" for="plan-code">Code</label><textarea class="form-input" id="plan-code" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="eyJ…"></textarea></div>
+    <div id="plan-fehler" aria-live="polite" style="font-size:13px;color:var(--red);min-height:18px;"></div>
+    <div class="modal-actions"><button class="btn-sm" onclick="closeModal('modal-plan')">Abbrechen</button><button class="btn-primary" onclick="planCodeOk()">Übernehmen</button></div>
+  </div>
+</div>
 <div class="modal-overlay" id="modal-kalender">
   <div class="modal">
     <div class="modal-title">📅 Aufgaben im Kalender</div>
@@ -930,7 +939,12 @@ window.closeAuswertung=()=>{document.getElementById('view-auswertung').style.dis
 let _unsubs=[];
 function stopListeners(){_unsubs.forEach(u=>u());_unsubs=[];}
 
+// In fremden In-App-Browsern (z. B. Link aus einer Chat-App) antwortet die Anmeldung manchmal nie: nicht ewig „Daten werden geladen“ zeigen
+let _authDa=false;
+setTimeout(()=>{if(_authDa||_ausSb||!navigator.onLine)return;document.getElementById('lmsg').textContent='Die Anmeldung antwortet nicht.';
+  const h=document.getElementById('lhint');h.textContent='Öffne Buzz über das Symbol auf dem Startbildschirm oder direkt in Chrome.';h.style.cssText='display:block;font-size:14px;padding:0 32px;text-align:center;';},12000);
 onAuthStateChanged(auth,user=>{
+  _authDa=true;
   if(user){
     try{localStorage.setItem('buzz_angemeldet','1');}catch(_){}
     if(_ausSb&&currentUid!==user.uid){_ausSb=false;voelker=[];voelkerAlle=[];aufgaben=[];eintraege=[];standorteListe=[];standorteObj={};bezuege=[];sbLoeschen();}
@@ -1354,7 +1368,8 @@ window.delStandortByName=async(ort)=>{
 function renderGpsZeile(){
   const el=document.getElementById('detail-gps');if(!el||!activeStandort)return;
   const g=(standorteObj[activeStandort]||{}).gps;
-  el.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>'+(g?'<span>GPS festgelegt'+(g.datum?' am '+fmtD(g.datum):'')+(g.gen?' (±'+g.gen+' m)':'')+'</span><button onclick="gpsFestlegen()">neu festlegen</button>':'<button onclick="gpsFestlegen()">Standort hier festlegen</button>');
+  el.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>'+(g?'<span>GPS festgelegt'+(g.datum?' am '+fmtD(g.datum):'')+(g.gen?' (±'+g.gen+' m)':'')+'</span><button onclick="gpsFestlegen()">neu festlegen</button>':'<button onclick="gpsFestlegen()">Standort hier festlegen</button>')
+    +'<span>·</span><button onclick="planEinfuegen()">Grundriss '+((standorteObj[activeStandort]||{}).plan?'ersetzen':'einfügen')+'</button>';
 }
 function renderVL(){
   const el=document.getElementById('voelker-list'),vv=alpha(voelker.filter(v=>v.ort===activeStandort),'name'),off=aufgaben.filter(a=>!a.done);
@@ -1491,6 +1506,16 @@ async function planUebernehmen(){
   if(!confirm('Grundriss für den Stand '+ort+' übernehmen?'+(standorteObj[ort].plan?' Der bisherige wird ersetzt.':'')))return;
   setSS('syncing');await updateDoc(ud('standorte',ort),{plan:p});setSS('ok');showStandortDetail(ort);
 }
+// Ohne Link: kopierten Code (oder den ganzen Link) in der App einfügen. Links landen am Handy sonst leicht in einem fremden Browser ohne Anmeldung.
+window.planEinfuegen=()=>{document.getElementById('plan-code').value='';document.getElementById('plan-fehler').textContent='';openModal('modal-plan');
+  if(navigator.clipboard&&navigator.clipboard.readText)navigator.clipboard.readText().then(t=>{const f=document.getElementById('plan-code');if(!f.value&&planCode(t))f.value=t.trim();}).catch(()=>{});};
+function planCode(t){const m=String(t||'').replace(/\s+/g,'').match(/(?:#plan=|^)(eyJ[\w-]{40,})$/);return m?m[1]:'';}
+window.planCodeOk=()=>{
+  const c=planCode(document.getElementById('plan-code').value),f=document.getElementById('plan-fehler');
+  if(!c){f.textContent='Das ist kein Grundriss-Code. Kopier ihn nochmal ganz.';return;}
+  if(!_live){f.textContent='Buzz lädt noch deine Daten. Versuch es gleich nochmal.';return;}
+  closeModal('modal-plan');_planLink=c;planUebernehmen();
+};
 window.addEventListener('hashchange',planLinkMerken);planLinkMerken();
 
 /* ===================== AUSWERTUNG: renderAuswertung ===================== */
