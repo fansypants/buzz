@@ -196,6 +196,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 .plan-fuss i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
 .plan .pl-r { cursor:pointer; outline:none; } .plan .pl-r:focus-visible .pl-b, .plan .pl-r.an .pl-b { fill:var(--green); fill-opacity:.32; }
 .plan .pl-s { fill:none; stroke:var(--green); stroke-width:3.5; pointer-events:none; }
+.plan .pl-st { fill:none; stroke:color-mix(in srgb,var(--text2) 28%,var(--bg)); stroke-linejoin:round; } .plan .pl-sm { fill:none; stroke:var(--bg); stroke-width:2; stroke-dasharray:12 9; }
 .plan .pl-p { fill:#8A7660; fill-opacity:.5; }
 .plan-gross { border-top:1px solid var(--border); padding:10px 12px 12px; }
 .pg-kopf { display:flex; align-items:center; justify-content:space-between; font-size:16px; font-weight:600; margin-bottom:8px; }
@@ -1432,7 +1433,7 @@ function renderVL(){
 
 /* ---------- Grundriss des Stands ----------
    Fest gespeichert in standorte.plan, aus der Sicht beim Hingehen gezeichnet:
-   {w,h,blick:'Süden', reihen:[{k:'SO',n:10,x,y,a,d}], wald:['x,y x,y …'], huetten:[{x,y,b,t,a,text}]}
+   {w,h,blick:'Süden', reihen:[{k:'SO',n:10,x,y,a,d}], wald:['x,y x,y …'], huetten:[{x,y,b,t,a,text}], strassen:[{p:'x,y x,y …',b:Breite}]}
    Reihe: k = Kürzel im Volksnamen, n = Plätze, x/y = Mitte von Platz 1, a = Winkel (0 = Flugloch nach unten), d = 1/-1 Zählrichtung.
    Wer wo steht, ergibt sich aus den Volksnamen („SO 6b“ → Reihe SO, Platz 6). Zusätzliche Völker am Platz stehen dahinter. */
 let _planOrt=null,_planReihe=-1,_planZiel=0,_planX=0; // aufgeklappte Reihe, Platz zum Hinspringen, zuletzt gewischte Stelle
@@ -1443,10 +1444,11 @@ const planKlein=sv=>{const b=sv.getBoundingClientRect();return b.width<600;};
 function planPruefen(p){
   const z=(x,a,b)=>typeof x==='number'&&isFinite(x)&&x>=a&&x<=b,txt=(x,l)=>typeof x==='string'&&x.length<=l;
   if(!p||typeof p!=='object'||!z(p.w,100,2000)||!z(p.h,100,2000)||!Array.isArray(p.reihen)||!p.reihen.length||p.reihen.length>12)return null;
-  const wald=p.wald||[],hu=p.huetten||[];if(!Array.isArray(wald)||wald.length>8||!Array.isArray(hu)||hu.length>8)return null;
+  const wald=p.wald||[],hu=p.huetten||[],str=p.strassen||[];if(!Array.isArray(str)||str.length>8||!str.every(q=>q&&txt(q.p,600)&&/^[-\d., ]+$/.test(q.p)&&z(q.b,4,80)))return null;
+  if(!Array.isArray(wald)||wald.length>8||!Array.isArray(hu)||hu.length>8)return null;
   if(!p.reihen.every(r=>r&&txt(r.k,20)&&r.k&&Number.isInteger(r.n)&&z(r.n,1,40)&&z(r.x,-100,2100)&&z(r.y,-100,2100)&&z(r.a,-360,360)&&(r.d===1||r.d===-1)))return null;
   if(!wald.every(w=>txt(w,600)&&/^[-\d., ]+$/.test(w))||!hu.every(h=>h&&[h.x,h.y,h.b,h.t].every(q=>z(q,-100,2100))&&z(h.a||0,-360,360)&&txt(h.text||'',20)))return null;
-  return {w:p.w,h:p.h,blick:txt(p.blick,20)?p.blick:'',reihen:p.reihen.map(r=>({k:r.k,n:r.n,x:r.x,y:r.y,a:r.a,d:r.d})),wald:[...wald],huetten:hu.map(h=>({x:h.x,y:h.y,b:h.b,t:h.t,a:h.a||0,text:h.text||''}))};
+  return {w:p.w,h:p.h,blick:txt(p.blick,20)?p.blick:'',reihen:p.reihen.map(r=>({k:r.k,n:r.n,x:r.x,y:r.y,a:r.a,d:r.d})),wald:[...wald],huetten:hu.map(h=>({x:h.x,y:h.y,b:h.b,t:h.t,a:h.a||0,text:h.text||''})),strassen:str.map(q=>({p:q.p,b:q.b}))};
 }
 function planFarbe(v){
   const st=volkStatus(v),t=today(),af=aufgaben.filter(a=>a.volkId===v.id&&!a.done);
@@ -1459,6 +1461,8 @@ function renderPlan(vv){
   if(_planOrt!==activeStandort){_planOrt=activeStandort;_planReihe=-1;}
   el.hidden=!p;if(!p)return;
   const esc=x=>awEsc(x).replace(/"/g,'&quot;'),f=x=>x.toFixed(1),da=new Set(),belegt=[];let h='';
+  // Straßen: erst alle Flächen, dann die Mittellinien, damit Einmündungen sauber aussehen
+  p.strassen.forEach(q=>{h+='<polyline class="pl-st" points="'+q.p+'" stroke-width="'+q.b+'"/>';});p.strassen.forEach(q=>{h+='<polyline class="pl-sm" points="'+q.p+'"/>';});
   // Wald: Kreise auf einem Raster innerhalb der Fläche
   p.wald.forEach(w=>{const q=w.trim().split(/\s+/).map(a=>a.split(',').map(Number)).filter(a=>a.length===2&&a.every(isFinite));let n=0;
     const drin=(x,y)=>{let c=false;for(let i=0,j=q.length-1;i<q.length;j=i++)if((q[i][1]>y)!==(q[j][1]>y)&&x<(q[j][0]-q[i][0])*(y-q[i][1])/(q[j][1]-q[i][1])+q[i][0])c=!c;return c;};
@@ -1534,8 +1538,11 @@ async function planUebernehmen(){
   if(!_planLink||!_live)return;const c=_planLink;_planLink='';let ort='',p=null;
   try{const d=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(c.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0))));ort=String(d.ort||'');p=planPruefen(d.plan);}catch(_){}
   if(!p){alert('Der Link mit dem Grundriss ist kaputt.');return;}
+  // Name etwas anders geschrieben („Hof Wiese“ / „Hofwiese“)? Sonst den gerade offenen Stand anbieten.
+  const gl=x=>x.toLowerCase().replace(/[^a-zäöüß0-9]/g,''),im=ort;
+  if(!standorteObj[ort])ort=Object.keys(standorteObj).find(x=>gl(x)===gl(im))||(document.getElementById('view-detail').style.display!=='none'&&standorteObj[activeStandort]?activeStandort:ort);
   if(!standorteObj[ort]){alert('Den Stand „'+ort.slice(0,60)+'“ gibt es hier nicht.');return;}
-  if(!confirm('Grundriss für den Stand '+ort+' übernehmen?'+(standorteObj[ort].plan?' Der bisherige wird ersetzt.':'')))return;
+  if(!confirm((gl(im)!==gl(ort)?'Der Code ist für „'+im.slice(0,60)+'“. ':'')+'Grundriss für den Stand '+ort+' übernehmen?'+(standorteObj[ort].plan?' Der bisherige wird ersetzt.':'')))return;
   setSS('syncing');await updateDoc(ud('standorte',ort),{plan:p});setSS('ok');showStandortDetail(ort);
 }
 // Ohne Link: kopierten Code (oder den ganzen Link) in der App einfügen. Links landen am Handy sonst leicht in einem fremden Browser ohne Anmeldung.
