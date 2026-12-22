@@ -180,21 +180,31 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 .kal-hilfe { font-size:13px; line-height:1.5; color:var(--text2); background:var(--bg); border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px 12px; margin-bottom:6px; }
 .kal-hilfe strong { color:var(--text); }
 .plan { margin:0 0 14px; background:var(--bg); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; }
-.plan[hidden], .plan-ganz[hidden] { display:none; }
-.plan-roll { overflow:auto; -webkit-overflow-scrolling:touch; }
+.plan[hidden], .plan-gross[hidden] { display:none; }
 .plan-roll svg { display:block; width:100%; height:auto; }
-.plan.nah .plan-roll svg { width:230%; }
 .plan text { font-family:inherit; font-weight:600; fill:var(--text); text-anchor:middle; dominant-baseline:central; pointer-events:none; }
 .plan .pl-w { fill:#5E8A5A; fill-opacity:.38; } .plan .pl-h { fill:#8A7660; fill-opacity:.45; } .plan .pl-b { fill:var(--text2); fill-opacity:.14; }
 .plan .pl-k { cursor:pointer; -webkit-tap-highlight-color:transparent; } .plan .pl-k:focus { outline:none; } .plan .pl-k:focus-visible rect { stroke:var(--green); stroke-width:4; } .plan .pl-k rect { fill:var(--bg); stroke:var(--text2); stroke-width:1.2; }
-.plan .leer rect { fill:transparent; stroke-dasharray:4 3; } .plan .leer text { fill:var(--text2); font-weight:400; }
+.plan .leer rect { fill:var(--bg); fill-opacity:.6; stroke-dasharray:4 3; } .plan .leer text { fill:var(--text2); font-weight:400; }
 .plan .rot rect { fill:#A63D28; stroke:#A63D28; } .plan .rot text { fill:#fff; }
 .plan .gelb rect { fill:#F2C65A; stroke:#B8860B; } .plan .gelb text { fill:#3A2A05; }
 .plan .sel rect { stroke:var(--green); stroke-width:4; }
 .plan .pl-f { stroke:#B8860B; stroke-width:4; stroke-linecap:round; }
 .plan-fuss { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; padding:8px 12px; font-size:12.5px; color:var(--text2); border-top:1px solid var(--border); }
 .plan-fuss i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
-.plan-ganz { margin-left:auto; }
+.plan .pl-r { cursor:pointer; outline:none; } .plan .pl-r:focus-visible .pl-b, .plan .pl-r.an .pl-b { fill:var(--green); fill-opacity:.32; }
+.plan .pl-p { fill:#8A7660; fill-opacity:.5; }
+.plan-gross { border-top:1px solid var(--border); padding:10px 12px 12px; }
+.pg-kopf { display:flex; align-items:center; justify-content:space-between; font-size:16px; font-weight:600; margin-bottom:8px; }
+.pg-kopf small { font-size:12.5px; font-weight:400; color:var(--text2); margin-left:8px; }
+.pg-kopf button { font:inherit; font-size:20px; line-height:1; color:var(--text2); background:none; border:none; padding:8px 10px; margin:-8px -10px -8px 0; cursor:pointer; }
+.pg-reihe { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px 8px; align-items:end; max-width:420px; }
+.pg-pal { display:flex; gap:4px; align-items:flex-end; padding:0 3px 5px; border-bottom:6px solid #B49F80; }
+.pg-platz { flex:0 1 calc(50% - 2px); min-width:0; display:flex; flex-direction:column; gap:4px; }
+.pg-k { box-sizing:border-box; width:100%; height:56px; font:inherit; font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; color:var(--text); background:var(--bg2); border:1.5px solid var(--text2); border-radius:8px; padding:0; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.pg-k.leer { background:none; border-style:dashed; color:var(--text2); font-weight:400; }
+.pg-k.rot { background:#A63D28; border-color:#A63D28; color:#fff; } .pg-k.gelb { background:#F2C65A; border-color:#B8860B; color:#3A2A05; }
+.pg-k.sel { box-shadow:0 0 0 3px var(--green); }
 .plan-rest { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:0 12px 10px; font-size:13px; color:var(--text2); }
 .arch-knopf { display:block; margin:18px auto 90px; font:inherit; font-size:14px; color:var(--text2); background:none; border:none; padding:8px 12px; text-decoration:underline; cursor:pointer; }
 .arch-knopf[hidden] { display:none; }
@@ -533,7 +543,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
       <div class="section-header"><span class="section-title" id="detail-title"></span><div style="display:flex;gap:6px;"><button class="btn-sm dk-start" onclick="diktatStart()" title="Sprachdiktat für diesen Stand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><line x1="12" y1="17.5" x2="12" y2="21"/></svg>Diktat</button><button class="btn-primary" onclick="openAddVolkHere()">+ Volk</button></div></div>
       <div class="detail-ernte" id="detail-ernte"></div>
       <div class="detail-gps" id="detail-gps"></div>
-      <div class="plan" id="detail-plan" hidden><div class="plan-roll" id="plan-roll"></div><div class="plan-fuss"><span id="plan-blick"></span><span><i style="background:#A63D28"></i>jetzt</span><span><i style="background:#F2C65A"></i>steht an</span><button class="btn-sm plan-ganz" id="plan-ganz" onclick="planNah(false)" hidden>Ganzer Stand</button></div><div class="plan-rest" id="plan-rest" hidden></div></div>
+      <div class="plan" id="detail-plan" hidden><div class="plan-roll" id="plan-roll"></div><div class="plan-gross" id="plan-gross" hidden></div><div class="plan-fuss"><span id="plan-blick"></span><span><i style="background:#A63D28"></i>jetzt</span><span><i style="background:#F2C65A"></i>steht an</span><span id="plan-tipp">Tipp auf eine Reihe</span></div><div class="plan-rest" id="plan-rest" hidden></div></div>
       <div class="card" style="margin-bottom:160px;"><div id="voelker-list"></div></div>
     </div>
     <div id="view-volk" style="display:none;">
@@ -1432,7 +1442,11 @@ function renderVL(){
    {w,h,blick:'Süden', reihen:[{k:'SO',n:10,x,y,a,d}], wald:['x,y x,y …'], huetten:[{x,y,b,t,a,text}]}
    Reihe: k = Kürzel im Volksnamen, n = Plätze, x/y = Mitte von Platz 1, a = Winkel (0 = Flugloch nach unten), d = 1/-1 Zählrichtung.
    Wer wo steht, ergibt sich aus den Volksnamen („SO 6b“ → Reihe SO, Platz 6). Zusätzliche Völker am Platz stehen dahinter. */
-let _planOrt=null,_planNah=false;
+let _planOrt=null,_planReihe=-1; // _planReihe: aufgeklappte Reihe
+// Immer zwei Kästen auf einer Palette (1+2, 3+4 …): Abstand vom Platz 1 mit kleiner Lücke nach jedem Paar
+const planPos=i=>(i-1)*27.5+Math.floor((i-1)/2)*5.6;
+// Am Handy sind die Kästen im Plan zu klein zum Treffen: dort klappt ein Tipp die Reihe groß auf
+const planKlein=sv=>{const b=sv.getBoundingClientRect();return b.width<600;};
 function planPruefen(p){
   const z=(x,a,b)=>typeof x==='number'&&isFinite(x)&&x>=a&&x<=b,txt=(x,l)=>typeof x==='string'&&x.length<=l;
   if(!p||typeof p!=='object'||!z(p.w,100,2000)||!z(p.h,100,2000)||!Array.isArray(p.reihen)||!p.reihen.length||p.reihen.length>12)return null;
@@ -1449,51 +1463,65 @@ function planFarbe(v){
 }
 function renderPlan(vv){
   const el=document.getElementById('detail-plan'),p=planPruefen((standorteObj[activeStandort]||{}).plan);
-  if(_planOrt!==activeStandort){_planOrt=activeStandort;_planNah=false;el.classList.remove('nah');document.getElementById('plan-ganz').hidden=true;}
+  if(_planOrt!==activeStandort){_planOrt=activeStandort;_planReihe=-1;}
   el.hidden=!p;if(!p)return;
-  const esc=x=>awEsc(x).replace(/"/g,'&quot;'),f=x=>x.toFixed(1),S=30,da=new Set();let h='';
+  const esc=x=>awEsc(x).replace(/"/g,'&quot;'),f=x=>x.toFixed(1),da=new Set(),belegt=[];let h='';
   // Wald: Kreise auf einem Raster innerhalb der Fläche
   p.wald.forEach(w=>{const q=w.trim().split(/\s+/).map(a=>a.split(',').map(Number)).filter(a=>a.length===2&&a.every(isFinite));let n=0;
     const drin=(x,y)=>{let c=false;for(let i=0,j=q.length-1;i<q.length;j=i++)if((q[i][1]>y)!==(q[j][1]>y)&&x<(q[j][0]-q[i][0])*(y-q[i][1])/(q[j][1]-q[i][1])+q[i][0])c=!c;return c;};
     for(let y=-6,z=0;y<p.h+20;y+=25,z++)for(let x=(z%2)*15-4;x<p.w+20;x+=30){n++;if(drin(x,y))h+='<circle class="pl-w" cx="'+x+'" cy="'+y+'" r="'+f(17+(n*7%4)*1.2)+'"/>';}});
   p.huetten.forEach(u=>{h+='<g transform="translate('+u.x+' '+u.y+')"><rect class="pl-h" transform="rotate('+u.a+')" x="'+(-u.b/2)+'" y="'+(-u.t/2)+'" width="'+u.b+'" height="'+u.t+'" rx="4"/><text font-size="17">'+esc(u.text)+'</text></g>';});
-  const kasten=(x,y,a,v,t,platz)=>'<g class="pl-k '+(v?planFarbe(v)+(selectMode&&selectedIds.has(v.id)?' sel':''):'leer')+'" role="button" tabindex="0" aria-label="'+esc(v?v.name:platz+', leerer Platz')+'" '+(v?'data-v="'+esc(v.id)+'"':'data-leer="'+esc(platz)+'"')+' transform="translate('+f(x)+' '+f(y)+')"><rect transform="rotate('+a+')" x="-13.5" y="-13.5" width="27" height="27" rx="4"/><text font-size="'+(t.length>2?13.5:17)+'">'+esc(t)+'</text></g>';
-  p.reihen.forEach(r=>{
-    const w=r.a*Math.PI/180,c=Math.cos(w),s=Math.sin(w),L=(r.n-1)*S,k=r.k.toLowerCase();
-    h+='<rect class="pl-b" transform="translate('+r.x+' '+r.y+') rotate('+r.a+')" x="'+(r.d>0?-19:-L-19)+'" y="-19" width="'+(L+38)+'" height="47" rx="4"/>';
+  const kasten=(x,y,a,v,t,platz)=>'<g class="pl-k '+(v?planFarbe(v)+(selectMode&&selectedIds.has(v.id)?' sel':''):'leer')+'" role="button" tabindex="0" aria-label="'+esc(v?v.name:platz+', leerer Platz')+'" '+(v?'data-v="'+esc(v.id)+'"':'data-leer="'+esc(platz)+'"')+' transform="translate('+f(x)+' '+f(y)+')"><rect transform="rotate('+a+')" x="-13" y="-13" width="26" height="26" rx="4"/><text font-size="'+(t.length>2?13:17)+'">'+esc(t)+'</text></g>';
+  p.reihen.forEach((r,ri)=>{
+    const w=r.a*Math.PI/180,c=Math.cos(w),s=Math.sin(w),L=planPos(r.n),k=r.k.toLowerCase();belegt.push([]);
+    h+='<g class="pl-r'+(ri===_planReihe?' an':'')+'" data-r="'+ri+'" role="button" tabindex="0" aria-label="Reihe '+esc(r.k)+'"><rect class="pl-b" transform="translate('+r.x+' '+r.y+') rotate('+r.a+')" x="'+(r.d>0?-19:-L-19)+'" y="-19" width="'+(L+38)+'" height="47" rx="4"/></g>';
+    for(let i=1;i<=r.n;i+=2){const von=planPos(i)-15,b=planPos(Math.min(i+1,r.n))+15-von;h+='<rect class="pl-p" transform="translate('+r.x+' '+r.y+') rotate('+r.a+')" x="'+f(r.d>0?von:-von-b)+'" y="-15" width="'+f(b)+'" height="30" rx="3"/>';}
     for(let i=1;i<=r.n;i++){
-      const o=(i-1)*S*r.d,x=r.x+o*c,y=r.y+o*s;
+      const o=planPos(i)*r.d,x=r.x+o*c,y=r.y+o*s;
       const hier=vv.map(v=>{const m=String(v.name||'').trim().match(/^(.*?)\s*(\d+)\s*([a-z]*)$/i);return m&&m[1].toLowerCase()===k&&+m[2]===i?{v,z:m[3]}:null;}).filter(Boolean).sort((a,b)=>a.z.localeCompare(b.z));
+      belegt[ri].push(hier);
       h+='<path class="pl-f" d="M-7.5 21h15" transform="translate('+f(x)+' '+f(y)+') rotate('+r.a+')"/>';
       if(!hier.length)h+=kasten(x,y,r.a,null,String(i),r.k+' '+i);
-      hier.forEach((q,j)=>{da.add(q.v.id);h+=kasten(x+s*S*j,y-c*S*j,r.a,q.v,i+q.z,'');});
+      hier.forEach((q,j)=>{da.add(q.v.id);h+=kasten(x+s*29*j,y-c*29*j,r.a,q.v,i+q.z,'');});
     }
     const m=L/2*r.d,tx=r.x+m*c-s*44,ty=r.y+m*s+c*44;
     h+='<text font-size="21" x="'+f(tx)+'" y="'+f(ty)+'"'+(s<-.5?' style="text-anchor:start"':s>.5?' style="text-anchor:end"':'')+'>'+esc(r.k)+(r.n>1?' 1–'+r.n:' 1')+'</text>';
   });
   document.getElementById('plan-roll').innerHTML='<svg viewBox="0 0 '+p.w+' '+p.h+'" role="group" aria-label="Grundriss">'+h+'</svg>';
+  renderPlanReihe(p,belegt);
   document.getElementById('plan-blick').textContent='↑ Du kommst von hier'+(p.blick?' ('+p.blick+')':'');
   const rest=vv.filter(v=>!da.has(v.id)),re=document.getElementById('plan-rest');re.hidden=!rest.length;
   re.innerHTML=rest.length?'Nicht im Plan: '+rest.map(v=>'<button class="btn-sm" data-v="'+esc(v.id)+'">'+esc(v.name)+'</button>').join(''):'';
 }
-window.planNah=(an,x,y)=>{
-  _planNah=an;const el=document.getElementById('detail-plan'),ro=document.getElementById('plan-roll');
-  el.classList.toggle('nah',an);document.getElementById('plan-ganz').hidden=!an;
-  ro.scrollLeft=an?x*ro.scrollWidth-ro.clientWidth/2:0;
-};
+// Aufgeklappte Reihe: große Kästen in der Reihenfolge, wie man sie vor sich sieht (von links nach rechts bzw. von hinten nach vorne)
+function renderPlanReihe(p,belegt){
+  const g=document.getElementById('plan-gross'),r=p.reihen[_planReihe];g.hidden=!r;
+  document.getElementById('plan-tipp').hidden=!!r||window.innerWidth>=640;if(!r)return;
+  const esc=x=>awEsc(x).replace(/"/g,'&quot;'),w=r.a*Math.PI/180,dx=r.d*Math.cos(w),dy=r.d*Math.sin(w),quer=Math.abs(dx)>=Math.abs(dy)*.9;
+  const pal=[];for(let i=1;i<=r.n;i+=2)pal.push(i<r.n?[i,i+1]:[i]);
+  if((quer?dx:dy)<0)pal.reverse().forEach(x=>x.reverse());
+  const kn=(v,t,platz)=>'<button class="pg-k '+(v?planFarbe(v)+(selectMode&&selectedIds.has(v.id)?' sel':''):'leer')+'" '+(v?'data-v="'+esc(v.id)+'"':'data-leer="'+esc(platz)+'"')+' aria-label="'+esc(v?v.name:platz+', leerer Platz')+'">'+esc(t)+'</button>';
+  g.innerHTML='<div class="pg-kopf"><span>'+esc(r.k)+' 1–'+r.n+'<small>'+(quer?'':'links = hinten')+'</small></span><button data-zu="1" aria-label="Reihe zuklappen">×</button></div><div class="pg-reihe">'
+    +pal.map(q=>'<div class="pg-pal">'+q.map(i=>{const l=belegt[_planReihe][i-1];
+      return'<div class="pg-platz">'+(l.length?[...l].reverse().map(x=>kn(x.v,i+x.z,'')).join(''):kn(null,String(i),r.k+' '+i))+'</div>';}).join('')+'</div>').join('')+'</div>';
+}
 (()=>{
-  const el=document.getElementById('detail-plan');
-  const tipp=e=>{
-    const k=e.target.closest('[data-v],[data-leer]'),sv=el.querySelector('svg');
-    // Kästen am Handy zu klein zum Treffen: erster Tipp vergrößert die Stelle, danach öffnet jeder Tipp direkt
-    if(sv&&sv.contains(e.target)&&!_planNah){const b=sv.getBoundingClientRect();
-      if(b.width/sv.viewBox.baseVal.width<1&&b.width<600){const q=k?k.getBoundingClientRect():null;planNah(true,((q?q.left+q.width/2:e.clientX)-b.left)/b.width);return;}}
+  const el=document.getElementById('detail-plan'),neu=()=>renderPlan(voelker.filter(v=>v.ort===activeStandort));
+  // nächste Reihe zum getippten Punkt, damit man nicht genau treffen muss
+  const naechste=e=>{
+    const p=planPruefen((standorteObj[activeStandort]||{}).plan),sv=el.querySelector('svg'),m=sv.getScreenCTM().inverse(),x=e.clientX*m.a+m.e,y=e.clientY*m.d+m.f;let best=-1,bd=70;
+    p.reihen.forEach((r,i)=>{const w=r.a*Math.PI/180,ux=r.d*Math.cos(w),uy=r.d*Math.sin(w),t=Math.max(0,Math.min(planPos(r.n),(x-r.x)*ux+(y-r.y)*uy)),d=Math.hypot(x-r.x-t*ux,y-r.y-t*uy);if(d<bd){bd=d;best=i;}});
+    return best;};
+  const tipp=(e,taste)=>{
+    if(e.target.closest('[data-zu]')){_planReihe=-1;neu();return;}
+    const sv=el.querySelector('svg'),imPlan=sv&&sv.contains(e.target),k=e.target.closest('[data-v],[data-leer]'),rg=e.target.closest('[data-r]');
+    if(imPlan&&(planKlein(sv)||!k)){const i=taste&&rg?+rg.dataset.r:taste?-1:naechste(e);if(i>=0){_planReihe=i===_planReihe?-1:i;neu();return;}if(!taste)return;}
     if(!k)return;
     if(k.dataset.v){if(selectMode)togSel(k.dataset.v);else showVolkDetail(k.dataset.v);}
     else if(!selectMode){openAddVolkHere();document.getElementById('v-name').value=k.dataset.leer;}
   };
-  el.addEventListener('click',tipp);
-  el.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest('.pl-k')){e.preventDefault();tipp(e);}});
+  el.addEventListener('click',e=>tipp(e,false));
+  el.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest('svg [role=button]')){e.preventDefault();tipp(e,true);}});
 })();
 /* Grundriss übernehmen: Link „…/buzz/#plan=<base64url von {ort,plan}>“. Der Plan steht nur im Link und in Firestore, nicht im öffentlichen Repo. */
 let _planLink='';
