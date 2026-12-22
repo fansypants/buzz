@@ -195,7 +195,7 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 @page quer { size:A4 landscape; margin:12mm 12mm; }
 @media print {
   body { background:#fff !important; color:#000 !important; }
-  .app, .fab, .overlay, .sheet, .modal-overlay, #neu-hinweis, #sync-bar, #sync-indicator, #view-bestandsbuch, #view-archiv, #dl-btn { display:none !important; }
+  .app, .fab, .overlay, .sheet, .modal-overlay, #neu-hinweis, #sync-bar, #sync-indicator, #view-bestandsbuch, #view-archiv { display:none !important; }
   #print-area { display:block !important; padding:0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; }
   @page { margin:16mm 14mm; }
   .pr-h1 { font-size:19pt; font-weight:700; letter-spacing:-0.01em; margin-bottom:2mm; }
@@ -299,7 +299,6 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 .standort-tile:active { background:var(--green); color:white; }
 .standort-tile-name { font-size:15px; font-weight:700; color:var(--green-dark); }
 .standort-tile-count { font-size:13px; color:var(--text2); margin-top:2px; }
-#dl-btn { position:fixed; bottom:28px; left:20px; background:var(--bg2); border:1px solid var(--border); border-radius:20px; padding:8px 14px; font-size:13px; color:var(--text2); cursor:pointer; font-family:inherit; z-index:140; box-shadow:0 2px 8px rgba(0,0,0,0.1); }
 #login-screen { position:fixed; inset:0; background:var(--bg2); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:9999; gap:24px; padding:32px; }
 #login-screen .login-logo { font-size:64px; }
 #login-screen h2 { font-size:26px; font-weight:700; text-align:center; }
@@ -309,7 +308,10 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 #user-bar { position:fixed; top:8px; left:12px; z-index:1001; display:none; align-items:center; gap:8px; }
 #user-avatar { width:28px; height:28px; border-radius:50%; object-fit:cover; cursor:pointer; border:2px solid var(--green); }
 #user-name-short { font-size:12px; color:var(--text2); max-width:80px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-#logout-btn { font-size:12px; color:var(--text2); background:none; border:none; cursor:pointer; font-family:inherit; padding:2px 6px; }
+#user-menu { position:absolute; top:34px; left:0; min-width:190px; background:var(--bg); border:1px solid var(--border); border-radius:12px; box-shadow:0 6px 24px rgba(0,0,0,.16); overflow:hidden; }
+#user-menu[hidden] { display:none; }
+#user-menu button { display:block; width:100%; text-align:left; font:inherit; font-size:15px; color:var(--text); background:none; border:none; border-bottom:1px solid var(--border); padding:12px 16px; cursor:pointer; }
+#user-menu button:last-child { border-bottom:none; }
 /* ---------- Sprachdiktat ---------- */
 .dk-start { display:inline-flex; align-items:center; gap:5px; }
 .dk-start svg { width:15px; height:15px; }
@@ -408,10 +410,13 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 </div>
 <div id="user-bar">
   <img id="user-avatar" src="" alt="" onclick="toggleUserMenu()">
-  <span id="user-name-short"></span>
-  <button id="ausw-btn" style="font-size:12px;color:var(--text2);background:none;border:none;cursor:pointer;font-family:inherit;padding:2px 6px;display:none;" onclick="openAuswertung()">📊 Auswertung</button>
-  <button id="bb-btn" style="font-size:12px;color:var(--text2);background:none;border:none;cursor:pointer;font-family:inherit;padding:2px 6px;display:none;" onclick="openBestandsbuch()">💊 Bestandsbuch</button>
-  <button id="logout-btn" onclick="doSignOut()">Abmelden</button>
+  <span id="user-name-short" onclick="toggleUserMenu()"></span>
+  <div id="user-menu" hidden>
+    <button onclick="openAuswertung()">📊 Auswertung</button>
+    <button onclick="openBestandsbuch()">💊 Bestandsbuch</button>
+    <button onclick="datenSichern()">💾 Daten sichern</button>
+    <button onclick="toggleUserMenu();doSignOut()">Abmelden</button>
+  </div>
 </div>
 <div id="loading"><div class="bee-anim">🐝</div><p id="lmsg">Daten werden geladen…</p><p id="lhint" style="font-size:12px;color:#aaa;display:none;">Prüfe die Firestore-Regeln</p></div>
 <div id="sync-bar"></div>
@@ -519,7 +524,6 @@ body.sel-active { user-select:none; -webkit-user-select:none; -webkit-touch-call
 </div>
 
 <button class="fab" id="fab" onclick="openFab()">＋</button>
-<button id="dl-btn" onclick="downloadApp()" style="display:none;">⬇ App herunterladen</button>
 
 <div class="mass-bar" id="mass-bar">
   <div id="mass-main">
@@ -899,7 +903,8 @@ window.addEventListener('offline',updSync);
 // Auth UI
 window.signInWithGoogle=async()=>{try{await signInWithPopup(auth,provider,browserPopupRedirectResolver);}catch(e){alert('Anmeldung fehlgeschlagen: '+e.message);}};
 window.doSignOut=async()=>{if(confirm('Wirklich abmelden?')){await signOut(auth);}};
-window.toggleUserMenu=()=>{const b=document.getElementById('logout-btn'),a=document.getElementById('ausw-btn'),bb=document.getElementById('bb-btn');const on=b.style.display!=='inline';b.style.display=on?'inline':'none';a.style.display=on?'inline':'none';bb.style.display=on?'inline':'none';};
+window.toggleUserMenu=()=>{const m=document.getElementById('user-menu');m.hidden=!m.hidden;};
+document.addEventListener('click',e=>{if(!e.target.closest('#user-bar'))document.getElementById('user-menu').hidden=true;});
 window.openAuswertung=()=>{toggleUserMenu();document.getElementById('view-auswertung').style.display='';renderAuswertung();};
 window.closeAuswertung=()=>{document.getElementById('view-auswertung').style.display='none';};
 
@@ -916,15 +921,12 @@ onAuthStateChanged(auth,user=>{
     document.getElementById('login-screen').style.display='none';
     if(!_ausSb)document.getElementById('loading').style.display='flex';
     document.querySelector('.app').style.display='';
-    document.getElementById('dl-btn').style.display='';
     // User bar
     const bar=document.getElementById('user-bar');
     bar.style.display='flex';
     const av=document.getElementById('user-avatar');
     if(user.photoURL)av.src=user.photoURL;else av.style.display='none';
     document.getElementById('user-name-short').textContent=user.displayName?.split(' ')[0]||'';
-    document.getElementById('logout-btn').style.display='none';
-    document.getElementById('ausw-btn').style.display='none';
     startL();
   } else {
     try{localStorage.removeItem('buzz_angemeldet');}catch(_){}
@@ -937,7 +939,6 @@ onAuthStateChanged(auth,user=>{
     document.getElementById('login-screen').style.display='flex';
     document.getElementById('loading').style.display='none';
     document.querySelector('.app').style.display='none';
-    document.getElementById('dl-btn').style.display='none';
     document.getElementById('user-bar').style.display='none';
   }
 });
@@ -996,7 +997,8 @@ window.selFarbe_=(name)=>{
 };
 
 function fmtD(iso){if(!iso)return'';const[y,m,d]=iso.split('-');return d+'.'+m+'.'+y;}
-function today(){return new Date().toISOString().split('T')[0];}
+// Datum in Ortszeit (nicht toISOString: das ist Weltzeit und liefert nach Mitternacht noch den Vortag)
+function today(){return new Date().toLocaleDateString('sv-SE');}
 function setSS(s){const dot=document.getElementById('sync-dot'),lbl=document.getElementById('sync-label'),bar=document.getElementById('sync-bar');if(s==='ok'&&(_pending||!navigator.onLine))s=(navigator.onLine&&!_netSlow)?'syncing':'offline';if(s==='offline'){dot.className='sync-dot offline';lbl.textContent=_pending?'Offline · '+_pending+' ausstehend':'Offline';bar.className='';return;}if(s==='syncing'){dot.className='sync-dot';lbl.textContent='Sync…';bar.className='syncing';}else if(s==='ok'){dot.className='sync-dot';lbl.textContent='Verbunden';bar.className='done';setTimeout(()=>bar.className='',600);}else{dot.className='sync-dot offline';lbl.textContent='Offline';}}
 function hideL(){document.getElementById('loading').style.display='none';}
 
@@ -1046,6 +1048,7 @@ function startL(){
   _unsubs.push(onSnapshot(uc('eintraege'),s=>{if(leer('eintraege',s))return;eintraege=mitId(s);c('eintraege');},err('eintraege')));
 }
 
+const nVolk=n=>n+(n===1?' Volk':' Völker');
 function vn(id){const v=voelker.find(v=>v.id===id);return v?v.name:'';}
 function vo(id){const v=voelker.find(v=>v.id===id);return v?v.ort:'';}
 function alpha(arr,k){return[...arr].sort((a,b)=>{
@@ -1196,7 +1199,7 @@ function renderStandorte(){
   const el=document.getElementById('standorte-list'),orte=aOrte(),map=sMap(),off=aufgaben.filter(a=>!a.done),tot=voelker.length;
   const _skM=new Date().getMonth()+1,_skBtn=document.getElementById('sk-sort-btn');
   if(_skBtn)_skBtn.style.display=(_skM>=4&&_skM<=7)?'':'none';
-  document.getElementById('subtitle').textContent=tot+' Volk'+(tot!==1?'er':'')+' · '+orte.length+' Standort'+(orte.length!==1?'e':'');
+  document.getElementById('subtitle').textContent=nVolk(tot)+' · '+orte.length+' Standort'+(orte.length!==1?'e':'');
   document.getElementById('standorte-title').textContent='Standorte ('+orte.length+')';
   if(!orte.length){el.innerHTML='<div class="empty-state">Noch keine Standorte.<br>Tippe auf „+ Standort".</div>';const tf=document.getElementById('tub-fahrplan');if(tf)tf.innerHTML='';return;}
   const emj=['🌿','🌲','🌼','🏡','🌳','🍀','🌻','🌾'];
@@ -1207,7 +1210,7 @@ function renderStandorte(){
       eintraege.filter(e=>vids.includes(e.volkId)&&e.typ==='inspektion'&&e.datum).forEach(e=>{if(!ibd[e.datum])ibd[e.datum]=new Set();ibd[e.datum].add(e.volkId);});
       const thr=Math.max(1,Math.ceil(vids.length*0.5));
       const d=Object.keys(ibd).filter(d2=>ibd[d2].size>=thr).sort((a,b)=>b.localeCompare(a))[0];
-      return d?Math.floor((Date.now()-new Date(d).getTime())/86400000):999;
+      return d?diffDaysIso(d,today()):999;
     };
     orte.sort((a,b)=>{
       const skA=standorteObj[a]?.schwarmkontrolle,skB=standorteObj[b]?.schwarmkontrolle;
@@ -1235,7 +1238,7 @@ function renderStandorte(){
       const threshold=Math.max(1,Math.ceil(volkIds.length*0.5));
       const skDatum=Object.keys(inspByDate).filter(d=>inspByDate[d].size>=threshold).sort((a,b)=>b.localeCompare(a))[0];
       if(skDatum){
-        skDays=Math.floor((Date.now()-new Date(skDatum).getTime())/86400000);
+        skDays=diffDaysIso(skDatum,today());
         if(skDays>=7)skInfo='<div style="margin-top:4px;font-size:13px;font-weight:700;color:var(--red);">🚨 '+skDays+' Tage – SK fällig!</div>';
         else if(skDays>=6)skInfo='<div style="margin-top:4px;font-size:13px;font-weight:600;color:#B45309;">⚠️ '+skDays+' Tage – morgen fällig</div>';
         else skInfo='<div style="margin-top:4px;font-size:13px;color:var(--text2);">🐝 Letzte SK vor '+skDays+' Tag'+(skDays!==1?'en':'')+'</div>';
@@ -1244,7 +1247,7 @@ function renderStandorte(){
         skInfo='<div style="margin-top:4px;font-size:13px;color:#B45309;">🐝 Noch keine SK</div>';
       }
     }
-    const meta=vv.length?(vv.length+' Volk'+(vv.length!==1?'er':'')+(auf?' · '+auf+' Aufgabe'+(auf>1?'n':''):'')+(dring?' · <span style="color:var(--red);font-weight:600;">'+dring+' dringend</span>':'')):'Noch keine Völker';
+    const meta=vv.length?(nVolk(vv.length)+(auf?' · '+auf+' Aufgabe'+(auf>1?'n':''):'')+(dring?' · <span style="color:var(--red);font-weight:600;">'+dring+' dringend</span>':'')):'Noch keine Völker';
     const enc=encodeURIComponent(ort);
     const _m=new Date().getMonth()+1, skSaison=(_m>=4&&_m<=7);
     let skToggleBtn='';
@@ -1311,7 +1314,7 @@ function initStandortSwipe(){
       if(curX<-80){
         item.style.transform='translateX(0)';
         const vv=voelker.filter(v=>v.ort===ort);
-        const msg=vv.length?'"'+ort+'" hat noch '+vv.length+' Volk'+(vv.length!==1?'er':'')+'. Trotzdem löschen?':'"'+ort+'" löschen?';
+        const msg=vv.length?'"'+ort+'" hat noch '+nVolk(vv.length)+'. Trotzdem löschen?':'"'+ort+'" löschen?';
         if(confirm(msg)){setSS('syncing');deleteDoc(ud('standorte',ort)).then(()=>setSS('ok'));}
       } else {
         item.style.transform='translateX(0)';
@@ -1321,7 +1324,7 @@ function initStandortSwipe(){
 }
 window.delStandortByName=async(ort)=>{
   const vv=voelker.filter(v=>v.ort===ort);
-  const msg=vv.length?'"'+ort+'" hat noch '+vv.length+' Volk'+(vv.length!==1?'er':'')+'. Trotzdem löschen?':'"'+ort+'" löschen?';
+  const msg=vv.length?'"'+ort+'" hat noch '+nVolk(vv.length)+'. Trotzdem löschen?':'"'+ort+'" löschen?';
   if(!confirm(msg))return;
   setSS('syncing');
   await deleteDoc(ud('standorte',ort));
@@ -1818,7 +1821,7 @@ function varroaAblegerWarnung(v){
   if(!ablDat)return'';
   const hatBehandlung=eintraege.some(e=>e.volkId===v.id&&e.typ==='varroa'&&e.datum&&e.datum>=ablDat);
   if(hatBehandlung)return'';
-  const diff=Math.floor((new Date()-new Date(ablDat))/(1000*60*60*24));
+  const diff=diffDaysIso(ablDat,today());
   if(diff<21)return'<div style="background:#F7EEDC;border:1.5px solid #E0C68A;border-radius:10px;padding:10px 14px;margin:8px 0;font-size:14px;display:flex;align-items:center;gap:8px;color:#1C1C1E;">🟡 <span>Varroa-Behandlung ab Tag 21 – noch <strong>'+(21-diff)+'</strong> Tag'+(21-diff===1?'':'e')+'</span></div>';
   if(diff<=30)return'<div style="background:#F7EEDC;border:1.5px solid #D9A32B;border-radius:10px;padding:10px 14px;margin:8px 0;font-size:14px;display:flex;align-items:center;gap:8px;color:#1C1C1E;">🟠 <span><strong>Varroa-Behandlung fällig!</strong> Ableger ist '+diff+' Tage alt (Fenster: Tag 21–30)</span></div>';
   if(diff<=35)return'<div style="background:#F7E7E2;border:1.5px solid #C97A6A;border-radius:10px;padding:10px 14px;margin:8px 0;font-size:14px;display:flex;align-items:center;gap:8px;color:#1C1C1E;">🔴 <span><strong>Überfällig!</strong> Ableger ist '+diff+' Tage alt – sofort behandeln!</span></div>';
@@ -1951,7 +1954,7 @@ window.cancelSelect=()=>{
 };
 function togSel(id){if(selectedIds.has(id))selectedIds.delete(id);else selectedIds.add(id);if(!selectedIds.size){cancelSelect();return;}updSelUI();renderVL();}
 function clearTextSel(){try{const s=window.getSelection&&window.getSelection();if(s&&s.rangeCount)s.removeAllRanges();}catch(e){}}
-function updSelUI(){const n=selectedIds.size;document.body.classList.toggle('sel-active',selectMode);clearTextSel();document.getElementById('sel-banner').classList.toggle('show',selectMode);document.getElementById('mass-bar').classList.toggle('show',selectMode&&n>0);document.getElementById('sel-count').textContent=n+' Volk'+(n!==1?'er':'')+' ausgewählt';const ab=document.getElementById('sel-all-btn');if(ab){const ids=visibleVolkIds();ab.textContent=(ids.length&&ids.every(id=>selectedIds.has(id)))?'Keine':'Alle';}}
+function updSelUI(){const n=selectedIds.size;document.body.classList.toggle('sel-active',selectMode);clearTextSel();document.getElementById('sel-banner').classList.toggle('show',selectMode);document.getElementById('mass-bar').classList.toggle('show',selectMode&&n>0);document.getElementById('sel-count').textContent=nVolk(n)+' ausgewählt';const ab=document.getElementById('sel-all-btn');if(ab){const ids=visibleVolkIds();ab.textContent=(ids.length&&ids.every(id=>selectedIds.has(id)))?'Keine':'Alle';}}
 window.massAction=(typ)=>{const ids=[...selectedIds];cancelSelect();setTimeout(()=>openForm(typ,ids),100);};
 window.showStandortTiles=()=>{
   document.getElementById('mass-main').style.display='none';
@@ -1964,7 +1967,7 @@ window.showStandortTiles=()=>{
     const cnt=(map[ort]||[]).length;
     return'<button class="standort-tile" data-ort="'+encodeURIComponent(ort)+'">'
       +'<div class="standort-tile-name">'+ort+'</div>'
-      +'<div class="standort-tile-count">'+cnt+' Volk'+(cnt!==1?'er':'')+'</div>'
+      +'<div class="standort-tile-count">'+nVolk(cnt)+'</div>'
       +'</button>';
   }).join('')+(andere.length?'':'<div style="font-size:13px;color:var(--text2);">Kein anderer Standort vorhanden.</div>');
   document.querySelectorAll('#standort-tiles .standort-tile').forEach(btn=>{
@@ -2036,7 +2039,7 @@ function openForm(typ,ids){
   else if(typ==='ernte'){document.getElementById('ernte-sub').textContent=sub;setMI('ernte-multi',ids);document.getElementById('ernte-datum').value=today();document.getElementById('ernte-menge').value='';document.getElementById('ernte-notiz').value='';openModal('modal-ernte');}
   else if(typ==='fuetterung'){document.getElementById('fuet-sub').textContent=sub;setMI('fuet-multi',ids);document.getElementById('fuet-datum').value=today();document.getElementById('fuet-art').value='Weizenstärkesirup';document.getElementById('fuet-menge').value=localStorage.getItem('buzz_last_fuet_menge')||'5';updMengeQuick();document.getElementById('fuet-notiz').value='';openModal('modal-fuetterung');}
   else if(typ==='aufgabe'){openAufgabeModal(ids);}
-  else if(typ==='verschieben'){const names=ids.map(vn).join(', ');document.getElementById('vers-sub').textContent=ids.length+' Volk'+(ids.length!==1?'er':'')+': '+names;const co=[...new Set(ids.map(id=>vo(id)))];const an=aOrte().filter(o=>!co.includes(o));const sel=document.getElementById('vers-ziel');sel.innerHTML=an.length?an.map(o=>'<option>'+o+'</option>').join(''):'<option>– Kein anderer –</option>';document.getElementById('vers-neu').value='';openModal('modal-verschieben');}
+  else if(typ==='verschieben'){const names=ids.map(vn).join(', ');document.getElementById('vers-sub').textContent=nVolk(ids.length)+': '+names;const co=[...new Set(ids.map(id=>vo(id)))];const an=aOrte().filter(o=>!co.includes(o));const sel=document.getElementById('vers-ziel');sel.innerHTML=an.length?an.map(o=>'<option>'+o+'</option>').join(''):'<option>– Kein anderer –</option>';document.getElementById('vers-neu').value='';openModal('modal-verschieben');}
   else if(typ==='koenigin'){const vk=voelker.find(v=>v.id===ids[0]);document.getElementById('koenigin-sub').textContent=vk?vk.name+' · '+vk.ort:'';selFarbe=vk?.koeniginFarbe||null;buildFarbGrid(selFarbe);document.getElementById('kj-jahr').value=vk?.koeniginJahr||'';openModal('modal-koenigin');}
   pendingIds=ids;
 }
@@ -2079,7 +2082,7 @@ function openDiagnoseForm(ids,sub){
   const f=vFenster(t),dauer=vDauer(t);
   info.style.display='block';
   info.innerHTML=(f?'Diagnosefenster <strong>'+f.label+'</strong> – '+f.dauer+'-tägige Diagnose.':'Kein Diagnosefenster aktiv – Diagnose wird trotzdem erfasst ('+dauer+' Tage).')
-    +(skipped>0?'<br>⚠️ '+skipped+' Volk'+(skipped===1?'':'er')+' übersprungen (Windel liegt bereits).':'');
+    +(skipped>0?'<br>⚠️ '+nVolk(skipped)+' übersprungen (Windel liegt bereits).':'');
   mStart.style.display='block';
   document.getElementById('diag-direkt').checked=false;
   document.getElementById('diag-direkt-row').style.display=_diagTargets.length===1?'flex':'none';
@@ -2137,11 +2140,11 @@ async function diagNaturAbschluss(ctx,raus,m,notiz){
   const w=b.gesperrt?wkAuto(ctx.volkId,raus,m,ctx.id):null;
   if(w){
     await updateDoc(ud('eintraege',ctx.id),{status:'fertig',datumRaus:raus,milben:m,tage:b.tage,...w,notiz:notiz});
-    await Promise.all(aufgaben.filter(x=>x.autoTyp==='diagnose-ziehen'&&x.refId===ctx.id&&!x.done).map(a=>updateDoc(ud('aufgaben',a.id),{done:true}).catch(()=>{})));
+    await Promise.all(aufgaben.filter(x=>x.autoTyp==='diagnose-ziehen'&&x.refId===ctx.id&&!x.done).map(a=>updateDoc(ud('aufgaben',a.id),erledigt(true)).catch(()=>{})));
     return {b,w};
   }
   await updateDoc(ud('eintraege',ctx.id),{status:'fertig',datumRaus:raus,milben:m,art:'natur',tage:b.tage,proTag:b.proTag,schwelle:b.schwelle,faktor:b.faktor,gesamt:b.gesamt,typVolk:b.typ,gesperrt:b.gesperrt,ueber:b.ueber,notiz:notiz});
-  await Promise.all(aufgaben.filter(x=>x.autoTyp==='diagnose-ziehen'&&x.refId===ctx.id&&!x.done).map(a=>updateDoc(ud('aufgaben',a.id),{done:true}).catch(()=>{})));
+  await Promise.all(aufgaben.filter(x=>x.autoTyp==='diagnose-ziehen'&&x.refId===ctx.id&&!x.done).map(a=>updateDoc(ud('aufgaben',a.id),erledigt(true)).catch(()=>{})));
   if(b.ueber&&!b.gesperrt){
     const schonOffen=aufgaben.some(x=>x.volkId===ctx.volkId&&x.autoTyp==='varroa-behandeln'&&!x.done);
     if(!schonOffen){
@@ -2189,7 +2192,7 @@ window.saveDiagnose=async()=>{
       else{const prev=eintraege.filter(x=>x.typ==='diagnose'&&x.behId===ka.refBehId&&x.art==='wirkung'&&x.status==='fertig').reduce((a,x)=>a+(parseInt(x.milben)||0),0);ok=(prev+m)>=Math.ceil(ref*0.9);}
     }
     await addDoc(uc('eintraege'),{volkId:ka.volkId,typ:'diagnose',status:'fertig',datum:raus,datumRaus:raus,milben:m,art,behId:ka.refBehId||'',ref:ref,ok,notiz:document.getElementById('diag-notiz').value||'',ts:serverTimestamp()});
-    await updateDoc(ud('aufgaben',ka.id),{done:true}).catch(()=>{});
+    await updateDoc(ud('aufgaben',ka.id),erledigt(true)).catch(()=>{});
   }
   setSS('ok');
 };
@@ -2243,7 +2246,7 @@ window.saveTub=async()=>{
 
 window.checkAufgabeFromTL=async(id)=>{
   setSS('syncing');
-  await updateDoc(ud('aufgaben',id),{done:true});
+  await updateDoc(ud('aufgaben',id),erledigt(true));
   setSS('ok');
 };
 
@@ -2289,12 +2292,13 @@ window.saveInspektion=async()=>{
 window.saveVarroa=async()=>{
   const mittel=document.getElementById('varroa-mittel').value,datum=document.getElementById('varroa-datum').value;
   const dosis=document.getElementById('varroa-dosis').value,wdh=document.getElementById('varroa-wdh').value,notiz=document.getElementById('varroa-notiz').value;
-  const isAS=mittel.indexOf('Ameisensäure')===0;
+  // TuB-Aufgaben nur abhaken, wenn wirklich mit einem Mittel und nach der Teilung behandelt wurde
+  const tubZu=vid=>{const v=voelkerAlle.find(x=>x.id===vid);return mittel!=='Teilen & Behandeln'&&(!v||!v.tubDatum||datum>=v.tubDatum);};
   closeModal('modal-varroa');
   setSS('syncing');
   await Promise.all(pendingIds.map(async vid=>{
     const ref=await addDoc(uc('eintraege'),{volkId:vid,typ:'varroa',datum,mittel,dosis,wdh,notiz,ts:serverTimestamp()});
-    await Promise.all(aufgaben.filter(x=>x.volkId===vid&&x.autoTyp==='varroa-behandeln'&&!x.done).map(a=>updateDoc(ud('aufgaben',a.id),{done:true}).catch(()=>{})));
+    await Promise.all(aufgaben.filter(x=>x.volkId===vid&&!x.done&&(x.autoTyp==='varroa-behandeln'||(tubZu(vid)&&['tub-flugling','tub-brutling'].includes(x.autoTyp)))).map(a=>updateDoc(ud('aufgaben',a.id),erledigt(true)).catch(()=>{})));
     // AS-Kontrollaufgaben entfernt: Zählungen in der Sperrzeit werden automatisch als Wirkungskontrolle erkannt
   }));
   setSS('ok');
@@ -2356,7 +2360,7 @@ window.saveStandort=async()=>{
   await setDoc(ud('standorte',name),{name,schwarmkontrolle:skWar,ts:serverTimestamp()});
   setSS('ok');
 };
-window.delStandort=async(ort,e)=>{e.stopPropagation();const vv=voelker.filter(v=>v.ort===ort);const msg=vv.length?'"'+ort+'" hat noch '+vv.length+' Volk'+(vv.length!==1?'er':'')+'. Trotzdem löschen?':'"'+ort+'" löschen?';if(!confirm(msg))return;setSS('syncing');await deleteDoc(ud('standorte',ort));setSS('ok');};
+window.delStandort=async(ort,e)=>{e.stopPropagation();const vv=voelker.filter(v=>v.ort===ort);const msg=vv.length?'"'+ort+'" hat noch '+nVolk(vv.length)+'. Trotzdem löschen?':'"'+ort+'" löschen?';if(!confirm(msg))return;setSS('syncing');await deleteDoc(ud('standorte',ort));setSS('ok');};
 /* Umzug und Umbenennung: Stand/Name ändern und in der Zeitleiste festhalten, wie das Volk vorher hieß und wo es stand.
    Mehrere Änderungen am selben Tag werden ein Eintrag (Umzug + neuer Name); hebt sich alles auf, verschwindet er wieder. */
 const ABGANG_GRUND={varroa:'Varroa',drohnenbruetig:'Drohnenbrütig',vereinigt:'Vereinigt',verhungert:'Verhungert',unbekannt:'Unbekannt'};
@@ -2387,18 +2391,17 @@ window.saveVerschieben=async()=>{
   setSS('ok');
 };
 
-window.toggleAuf=async(id,done)=>{setSS('syncing');await updateDoc(ud('aufgaben',id),{done:!done});setSS('ok');};
+window.toggleAuf=async(id,done)=>{setSS('syncing');await updateDoc(ud('aufgaben',id),erledigt(!done));setSS('ok');};
 window.deleteAuf=async(id)=>{setSS('syncing');await deleteDoc(ud('aufgaben',id));setSS('ok');};
 
+const erledigt=ja=>({done:ja,erledigtAm:ja?today():''});
 function istDringend(a){return !!(a.dringend||(a.eskalationAb&&!a.done&&today()>=a.eskalationAb));}
 function renderAufgaben(){
   renderFB();
-  // Auto-delete done aufgaben older than 7 days
-  const sevenDaysAgo=new Date(Date.now()-7*86400000).toISOString().split('T')[0];
-  aufgaben.filter(a=>a.done&&a.datum&&a.datum<sevenDaysAgo).forEach(a=>{
-    deleteDoc(ud('aufgaben',a.id)).catch(()=>{});
-  });
-  const el=document.getElementById('aufgaben-list'),t=today(),soon=new Date(Date.now()+7*86400000).toISOString().split('T')[0];
+  // Erledigte Aufgaben 7 Tage nach dem Abhaken aufräumen (ältere ohne erledigtAm: nach Fälligkeit wie früher); nie anhand der Schnellstart-Kopie
+  if(_live){const grenze=addDaysIso(today(),-7);
+    aufgaben.filter(a=>a.done&&(a.erledigtAm||a.datum)&&(a.erledigtAm||a.datum)<grenze).forEach(a=>{deleteDoc(ud('aufgaben',a.id)).catch(()=>{});});}
+  const el=document.getElementById('aufgaben-list'),t=today(),soon=addDaysIso(t,7);
   let list=aufgaben;
   if(activeFilter!=='alle'){const ids=voelker.filter(v=>v.ort===activeFilter).map(v=>v.id);list=list.filter(a=>ids.includes(a.volkId)||!a.volkId);}
   const od=list.filter(a=>!a.done&&a.dringend).sort((a,b)=>(a.datum||'9').localeCompare(b.datum||'9'));
@@ -2969,7 +2972,14 @@ function renderAll(){
   renderAufgaben();renderArchiv();
 }
 
-window.downloadApp=()=>{const b=new Blob([document.documentElement.outerHTML],{type:'text/html'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='index.html';a.click();};
+// Datensicherung von Hand: alle Daten (auch Archiv und erledigte Aufgaben) in eine JSON-Datei
+window.datenSichern=()=>{
+  document.getElementById('user-menu').hidden=true;
+  if(!_live){alert('Die Daten werden noch abgeglichen. Bitte gleich nochmal versuchen.');return;}
+  const d={app:'Buzz',format:1,erstellt:new Date().toISOString(),standorte:Object.values(standorteObj),voelker:voelkerAlle,eintraege,aufgaben,arzneimittel:bezuege};
+  const u=URL.createObjectURL(new Blob([JSON.stringify(d,null,1)],{type:'application/json'})),a=document.createElement('a');
+  a.href=u;a.download='Buzz-Sicherung-'+today()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
+};
 
 document.querySelectorAll('.modal-overlay').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('open');}));
 // startL() is called by onAuthStateChanged after login
@@ -3456,10 +3466,10 @@ async function dkAktion(s,a,fragen,ansagen){
       const ids=[],zu=[];
       for(const z of ziele){
         const ref=await addDoc(uc('eintraege'),{volkId:z.id,typ:'varroa',datum:d,mittel:a.mittel,dosis:'',wdh:'',notiz:a.notiz||'',ts:serverTimestamp()});ids.push(ref.id);
-        for(const x of aufgaben.filter(x=>x.volkId===z.id&&!x.done&&['varroa-behandeln','tub-flugling','tub-brutling'].includes(x.autoTyp))){await updateDoc(ud('aufgaben',x.id),{done:true}).catch(()=>{});zu.push(x.id);}
+        for(const x of aufgaben.filter(x=>x.volkId===z.id&&!x.done&&['varroa-behandeln','tub-flugling','tub-brutling'].includes(x.autoTyp))){await updateDoc(ud('aufgaben',x.id),erledigt(true)).catch(()=>{});zu.push(x.id);}
       }
       return {text:wer+' · Behandlung: '+a.mittel+(a.notiz?', „'+a.notiz+'“':'')+(zu.length?' (Aufgabe abgehakt)':''),
-        undo:async()=>{for(const id of ids)await deleteDoc(ud('eintraege',id));for(const id of zu)await updateDoc(ud('aufgaben',id),{done:false}).catch(()=>{});}};
+        undo:async()=>{for(const id of ids)await deleteDoc(ud('eintraege',id));for(const id of zu)await updateDoc(ud('aufgaben',id),erledigt(false)).catch(()=>{});}};
     }
     case 'fuetterung':{
       if(a.menge==null||isNaN(a.menge)){fragen.push(wer+': Wie viel Liter?');return null;}

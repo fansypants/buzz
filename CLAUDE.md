@@ -39,7 +39,7 @@ Alles nutzerbezogen unter `users/{uid}/…`, Zugriff über `uc(name)` (Collectio
 
 - `standorte` – referenziert über den **Namen**: `volk.ort` ist der Standortname. Umbenennen muss alle Völker mitziehen. `ernten: [{datum, eimer}]` hält die Honigernte pro Stand (aus dem Diktat, angezeigt in der Standansicht). `gps: {lat, lng, gen, datum}` ist der Ort des Stands (`gen` = Messgenauigkeit in m). Einzelne Felder nur mit `updateDoc` ändern, ein `setDoc` auf einen bestehenden Stand löscht Ernten und GPS.
 - `voelker` – `archiviert: true` heißt abgegangen. `voelkerAlle` enthält alle, `voelker` nur die aktiven.
-- `aufgaben` – `text`, `volkId` (leer = ohne Volk), `datum`, `done`, `dringend`, optional `autoTyp` (`diagnose-ziehen`, `varroa-behandeln`, `tub-flugling`, `tub-brutling`, `diktat-klaerung`).
+- `aufgaben` – `text`, `volkId` (leer = ohne Volk), `datum`, `done`, `erledigtAm` (abgehakt am; nur über `erledigt(ja)` setzen, 7 Tage danach wird gelöscht), `dringend`, optional `autoTyp` (`diagnose-ziehen`, `varroa-behandeln`, `tub-flugling`, `tub-brutling`, `diktat-klaerung`).
 - `arzneimittel` – gekaufte Varroa-Mittel fürs Bestandsbuch: `wirkstoff` (`Ameisensäure`, `Oxalsäure`, `Milchsäure`, `Thymol`, `Andere`), `datum` (Kauf), `praeparat`, `charge`, `beleg`, `lieferant`, `dosis` (Menge pro Volk, wenn die Behandlung keine hat), `wartezeit`, `menge`, `tierarzt`. Eigener Listener in `startL`, zählt nicht zu den vier, auf die `renderAll` wartet. Neue Collection: Die Firestore-Regeln müssen sie zulassen.
 - `eintraege` – Zeitleiste pro Volk (`volkId`), Feld `typ`: `inspektion`, `varroa` (Behandlung), `diagnose` (Gemülldiagnose), `tub`, `fuetterung`, `ernte`, `koenigin`, `abgang`, `erstellt`, `aufgabe`, `umzug` (`nameAlt`, `ortAlt`, `nameNeu`, `ortNeu`).
 - Name und Stand eines Volks **nur über `volkUmziehen`** ändern (Verschieben, Bearbeiten, Diktat): Es schreibt den `umzug`-Eintrag mit. Änderungen am selben Tag werden zu einem Eintrag zusammengefasst.
@@ -56,7 +56,8 @@ Feldnamen nie umbenennen oder umdeuten, ohne die bestehenden Dokumente mitzudenk
 - Ansichten werden per `style.display` umgeschaltet: Standortliste → Standort (`showStandortDetail`, `renderVL`) → Volk (`showVolkDetail`, Zeitleiste `renderTL`). Dazu der Tab „Aufgaben“ (`renderAufgaben`) und die Vollbild-Ansicht „Auswertung“ (`renderAuswertung`).
 - Android-Zurück: `popstate`-Handler am Ende des Scripts. Dort werden `showStandortDetail` und `showVolkDetail` zusätzlich mit `history.pushState` umwickelt. Wer sie ändert, muss beide Stellen kennen.
 - Das Script ist ein Modul. Alles, was aus `onclick="…"` aufgerufen wird, muss deshalb an `window` hängen (`window.saveVolk = …`).
-- „App herunterladen“ (`downloadApp`) speichert das aktuelle DOM samt gerenderter Daten, nicht den Quelltext.
+- „Daten sichern“ (`datenSichern`, Menü hinter dem Avatar) speichert alle Sammlungen als JSON-Datei. Neue Sammlungen dort mit aufnehmen. Eine Funktion zum Einspielen gibt es nicht.
+- `today()` ist Ortszeit. Für Datumsgrenzen nie `toISOString()` nehmen (Weltzeit, nach Mitternacht der Vortag).
 
 ## Bestandsbuch (`bb…` im Script)
 
