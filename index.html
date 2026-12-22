@@ -1049,6 +1049,8 @@ function startL(){
 }
 
 const nVolk=n=>n+(n===1?' Volk':' Völker');
+// Status fürs Anzeigen: frühere Brutlinge haben „aktiv“ oder leer gespeichert, das heißt Gut
+const volkStatus=v=>['Beobachten','Kritisch'].includes(v.status)?v.status:'Gut';
 function vn(id){const v=voelker.find(v=>v.id===id);return v?v.name:'';}
 function vo(id){const v=voelker.find(v=>v.id===id);return v?v.ort:'';}
 function alpha(arr,k){return[...arr].sort((a,b)=>{
@@ -1115,8 +1117,9 @@ function getAblCount(vid){const y=new Date().getFullYear();return eintraege.filt
 function updAblBtn(){
   const btn=document.getElementById('ableger-btn');if(!btn)return;
   const vid=pendingIds.length===1?pendingIds[0]:null;
-  const c=vid?getAblCount(vid):0;
-  const n=c+1;
+  // beim Bearbeiten zählen nur die Ableger vor dieser Durchsicht (gleiche Nummer wie in der Zeitleiste)
+  const ed=window._editInspId&&eintraege.find(x=>x.id===window._editInspId);
+  const n=1+(ed?eintraege.filter(x=>x.volkId===ed.volkId&&x.typ==='inspektion'&&x.ableger&&x.id!==ed.id&&x.datum&&x.datum<=ed.datum&&x.datum.slice(0,4)===(ed.datum||'').slice(0,4)).length:vid?getAblCount(vid):0);
   if(ablegerAktiv){btn.textContent=n+'. Ableger ✓';btn.classList.add('active-ableger');}
   else{btn.textContent=n+'. Ableger gemacht?';btn.classList.remove('active-ableger');}
 }
@@ -1342,15 +1345,15 @@ function renderVL(){
   if(!vv.length){el.innerHTML='<div class="empty-state">Noch keine Völker.</div>';return;}
   el.innerHTML=vv.map(v=>{
     const auf=off.filter(a=>a.volkId===v.id).length,dring=off.filter(a=>a.dringend&&a.volkId===v.id).length;
-    const badge=v.status==='Gut'?'badge-ok':v.status==='Beobachten'?'badge-warn':'badge-danger';
+    const st=volkStatus(v),badge=st==='Gut'?'badge-ok':st==='Beobachten'?'badge-warn':'badge-danger';
     const letz=eintraege.filter(e=>e.volkId===v.id).sort((a,b)=>(b.datum||'').localeCompare(a.datum||''))[0];
     const lt=letz?tlLabel(letz.typ)+' · '+fmtD(letz.datum):'Noch kein Eintrag';
     const sel=selectMode&&selectedIds.has(v.id);
     const letzteInsp=eintraege.filter(e=>e.volkId===v.id&&e.typ==='inspektion').sort((a,b)=>(b.datum||'').localeCompare(a.datum||''))[0];
     const hatWeiselzelle=letzteInsp&&letzteInsp.weisel==='ja';
-    const statusBg=hatWeiselzelle?'rgba(255,59,48,0.10)':v.status==='Beobachten'?'rgba(180,83,9,0.10)':'rgba(29,158,117,0.10)';
-    const statusBorder=hatWeiselzelle?'#FF3B30':v.status==='Beobachten'?'#B45309':'#1D9E75';
-    return '<div class="hive-row '+(selectMode?'select-mode':'')+' '+(sel?'selected':'')+'" id="hr-'+v.id+'" style="background:'+(sel?'var(--green-light)':statusBg)+';border-left:4px solid '+statusBorder+';'+(sel?'box-shadow:inset 0 0 0 2px var(--green);':'')+'border-radius:var(--radius-sm);margin-bottom:4px;"><div class="select-circle"></div>'+crownIconBig(v)+'<div class="hive-info"><div class="hive-name">'+v.name+(dring?' <span class="badge badge-urgent">!</span>':'')+'</div><div class="hive-sub">'+v.beute+' · '+lt+(auf?' · <span style="color:var(--orange);">'+auf+' Aufgabe'+(auf>1?'n':'')+'</span>':'')+'</div></div><div style="display:flex;align-items:center;gap:8px;"><span style="color:var(--text2);font-size:20px;">›</span></div></div>';
+    const rot=hatWeiselzelle||st==='Kritisch',statusBg=rot?'rgba(255,59,48,0.10)':st==='Beobachten'?'rgba(180,83,9,0.10)':'rgba(29,158,117,0.10)';
+    const statusBorder=rot?'#FF3B30':st==='Beobachten'?'#B45309':'#1D9E75';
+    return '<div class="hive-row '+(selectMode?'select-mode':'')+' '+(sel?'selected':'')+'" id="hr-'+v.id+'" style="background:'+(sel?'var(--green-light)':statusBg)+';border-left:4px solid '+statusBorder+';'+(sel?'box-shadow:inset 0 0 0 2px var(--green);':'')+'border-radius:var(--radius-sm);margin-bottom:4px;"><div class="select-circle"></div>'+crownIconBig(v)+'<div class="hive-info"><div class="hive-name">'+v.name+(st==='Kritisch'?' <span class="badge badge-danger">kritisch</span>':'')+(dring?' <span class="badge badge-urgent">!</span>':'')+'</div><div class="hive-sub">'+v.beute+' · '+lt+(auf?' · <span style="color:var(--orange);">'+auf+' Aufgabe'+(auf>1?'n':'')+'</span>':'')+'</div></div><div style="display:flex;align-items:center;gap:8px;"><span style="color:var(--text2);font-size:20px;">›</span></div></div>';
   }).join('');
   vv.forEach(v=>{
     const row=document.getElementById('hr-'+v.id);
@@ -1831,7 +1834,7 @@ function varroaAblegerWarnung(v){
 function renderVH(){
   const v=voelkerAlle.find(v=>v.id===activeVolkId);if(!v)return;
   document.getElementById('bc-back-standort').textContent=v.archiviert?'Archiv':v.ort;document.getElementById('bc-volk').textContent=v.name;document.getElementById('fab-title').textContent='🐝 '+v.name;
-  const badge=v.status==='Gut'?'badge-ok':v.status==='Beobachten'?'badge-warn':'badge-danger';
+  const st=volkStatus(v),badge=st==='Gut'?'badge-ok':st==='Beobachten'?'badge-warn':'badge-danger';
   const erstellt=v.erstellt?'Erstellt: '+fmtD(v.erstellt):'';
   const crownSvg=crownIconBig(v)
     .replace('width:36px;height:36px;border-radius:50%;','width:48px;height:48px;border-radius:50%;cursor:pointer;')
@@ -1844,7 +1847,7 @@ function renderVH(){
     +'<div onclick="openEditVolk(activeVolkId)">'+crownSvg+'</div>'
     +'<span style="font-size:22px;font-weight:700;">'+v.name+'</span>'
     +'</div>'
-    +(v.archiviert?'<span class="badge">Archiv</span>':'<span class="badge '+badge+'">'+v.status+'</span>')
+    +(v.archiviert?'<span class="badge">Archiv</span>':'<span class="badge '+badge+'">'+st+'</span>')
     +'</div>'
     +(v.beute||erstellt?'<div class="volk-header-meta">'+v.beute+(v.beute&&erstellt?' · ':'')+erstellt+'</div>':'')
     +(v.archiviert?'<div class="arch-info">Entfernt am '+fmtD(v.todesDatum||v.archivDatum)+' · '+awEsc(ABGANG_GRUND[v.archivGrund]||'kein Grund angegeben')+'<br>Letzter Stand: '+awEsc(v.ort||'–')+'<button class="btn-primary" onclick="volkZurueckholen()">Volk zurückholen</button></div>':varroaStatusKarte(v));
@@ -2002,7 +2005,7 @@ window.openSheet=(vid)=>{singleVolkId=vid;const v=voelker.find(v=>v.id===vid);do
 window.closeSheet=()=>{document.getElementById('action-sheet').classList.remove('open');document.getElementById('sheet-overlay').classList.remove('open');};
 window.sheetDo=(typ)=>{closeSheet();if(typ==='loeschen'){setTimeout(()=>openTodesDialog(singleVolkId,'standort'),200);return;}setTimeout(()=>openForm(typ,[singleVolkId]),250);};
 
-function resetInsp(){inspState={koenigin:null,stifte:null,weisel:null,weiselv:null,drohne:null,futter:null,honigraum:null,brutraum:null,drohnenrahmen:null};ablegerAktiv=false;['koenigin','stifte','weisel','weiselv','drohne'].forEach(k=>document.querySelectorAll('#tg-'+k+' .toggle-btn').forEach(b=>b.classList.remove('active-ja','active-nein')));document.querySelectorAll('.futter-btn').forEach(b=>b.classList.remove('active-minus','active-null','active-plus'));['honigraum','brutraum','drohnenrahmen'].forEach(k=>{['plus','minus'].forEach(d=>{const el=document.getElementById('cb-'+k+'-'+d);if(el)el.classList.remove('active');});});document.getElementById('weisel-detail').classList.remove('show');document.getElementById('insp-bienen').value='';const notizEl=document.getElementById('insp-notiz');if(notizEl)notizEl.value='';}
+function resetInsp(){window._editInspId=null;inspState={koenigin:null,stifte:null,weisel:null,weiselv:null,drohne:null,futter:null,honigraum:null,brutraum:null,drohnenrahmen:null};ablegerAktiv=false;['koenigin','stifte','weisel','weiselv','drohne'].forEach(k=>document.querySelectorAll('#tg-'+k+' .toggle-btn').forEach(b=>b.classList.remove('active-ja','active-nein')));document.querySelectorAll('.futter-btn').forEach(b=>b.classList.remove('active-minus','active-null','active-plus'));['honigraum','brutraum','drohnenrahmen'].forEach(k=>{['plus','minus'].forEach(d=>{const el=document.getElementById('cb-'+k+'-'+d);if(el)el.classList.remove('active');});});document.getElementById('weisel-detail').classList.remove('show');document.getElementById('insp-bienen').value='';const notizEl=document.getElementById('insp-notiz');if(notizEl)notizEl.value='';}
 window.tog=(key,val)=>{
   inspState[key]=val;
   document.querySelectorAll('#tg-'+key+' .toggle-btn').forEach(b=>b.classList.remove('active-ja','active-nein','active-val'));
@@ -2228,7 +2231,7 @@ window.saveTub=async()=>{
   closeModal('modal-tub');
   setSS('syncing');
   // Brutling als eigenes Volk anlegen (Wirtschaftsvolk-Schwellen, junge Nachschaffungskönigin)
-  const br=await addDoc(uc('voelker'),{name:bname,ort:v.ort,beute:v.beute||'',status:'aktiv',
+  const br=await addDoc(uc('voelker'),{name:bname,ort:v.ort,beute:v.beute||'',status:'Gut',
     erstellt:d,istAbleger:false,ablegerDatum:'',volkTyp:'WV',
     tubRolle:'brutling',tubDatum:d,tubPartner:v.id,ts:serverTimestamp()});
   const now=new Date().toISOString();
@@ -2793,10 +2796,11 @@ window.editEintrag=(id)=>{
     if(e.honigraum)togEingriff('honigraum',e.honigraum===true?'plus':e.honigraum);
     if(e.brutraum)togEingriff('brutraum',e.brutraum===true?'plus':e.brutraum);
     if(e.drohnenrahmen)togEingriff('drohnenrahmen',e.drohnenrahmen===true?'plus':e.drohnenrahmen);
+    ablegerAktiv=!!e.ableger;
     if(e.bienen)document.getElementById('insp-bienen').value=e.bienen;
     const notizEl=document.getElementById('insp-notiz');if(notizEl&&e.notiz)notizEl.value=e.notiz;
     // Override save to update instead of create
-    window._editInspId=id;
+    window._editInspId=id;updAblBtn();
     openModal('modal-inspektion');
     return;
   }
@@ -2880,7 +2884,7 @@ window.openEditVolk=(vid)=>{
   pendingIds=[vid];
   document.getElementById('ev-name').value=v.name||'';
   document.getElementById('ev-beute').value=v.beute||'Zander';
-  document.getElementById('ev-status').value=v.status||'Gut';
+  document.getElementById('ev-status').value=volkStatus(v);
   document.getElementById('ev-erstellt').value=v.erstellt||'';
   document.getElementById('ev-kj-jahr').value=v.koeniginJahr||'';
   document.getElementById('modal-editvolk-title').textContent='✏️ '+v.name+' bearbeiten';
