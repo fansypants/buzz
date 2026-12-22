@@ -77,7 +77,7 @@ Feldnamen nie umbenennen oder umdeuten, ohne die bestehenden Dokumente mitzudenk
 - Farbe nur, wenn etwas ist (`planFarbe`): rot = kritisch, Weiselzelle bei der letzten Durchsicht oder dringende Aufgabe; gelb = beobachten oder Aufgabe fällig bzw. ohne Datum.
 - Am Handy ist der Plan die Übersicht: Tipp auf eine Reihe (nächste zum Finger) klappt sie darunter groß auf (`renderPlanReihe`, eine durchgehende Zeile zum Wischen in der Reihenfolge, wie man sie vor sich sieht; sie springt zum getippten Platz, ein Rahmen im Plan zeigt den sichtbaren Teil), Tipp auf den großen Kasten öffnet das Volk. Am Computer öffnet ein Klick auf den Kasten im Plan direkt.
 - Immer zwei Kästen stehen auf einer Palette (1+2, 3+4 …): Lücke nach jedem Paar (`planPos`), im großen Bild ein Balken unter dem Paar.
-- Von hinten gesehene Reihen (Flugloch vom Betrachter weg) haben Winkel 180. Straßen stehen in `strassen`. Passt der Standname im Code nicht genau, wird ähnlich geschrieben gesucht, sonst der offene Stand angeboten.
+- Von hinten gesehene Reihen (Flugloch vom Betrachter weg) haben Winkel 180. Straßen stehen in `strassen` (`art`: leer, `kies` ohne Mittellinie, `feld` = Feldweg mit zwei Spuren). Passt der Standname im Code nicht genau, wird ähnlich geschrieben gesucht, sonst der offene Stand angeboten.
 - Neue Pläne kommen als Code in die App: „Grundriss einfügen“ in der Standansicht (`planEinfuegen`) oder Link `#plan=…` (`planUebernehmen`, beide mit Rückfrage). Links aus Chat-Apps landen am Handy oft in deren eigenem Browser ohne Anmeldung, deshalb lieber den Code schicken. **Pläne und Standortnamen nicht ins Repo schreiben**, es ist öffentlich.
 
 ## Sprachdiktat (`dk…` im Script)
