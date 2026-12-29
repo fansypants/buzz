@@ -75,10 +75,10 @@ const TOOL = {
         }
       },
       klaerung: {type: 'array', items: {type: 'string'}, description: 'Rückfragen zu Unklarem, als kurze Frage zum Vorlesen, Volk vorneweg.'},
-      beantwortet: {type: 'array', items: {type: 'string'}, description: 'ids der offenen Rückfragen, die dieser Abschnitt beantwortet'},
+      beantwortet: {type: 'array', items: {type: 'string'}, description: 'ids der offenen Rückfragen, die dieser Abschnitt beantwortet oder abwinkt. Leere Liste, wenn keine.'},
       aktuellesVolk: {type: 'string', description: 'Volk, bei dem das Diktat am Ende steht. Leer, wenn keins.'}
     },
-    required: ['aktionen', 'klaerung', 'aktuellesVolk'],
+    required: ['aktionen', 'klaerung', 'beantwortet', 'aktuellesVolk'],
     additionalProperties: false
   }
 };
@@ -97,10 +97,10 @@ Der Text kommt aus einer Spracherkennung: ohne Satzzeichen, oft verhört. Jeder 
 - Die Reihenfolge zählt: „Nordost“ = NO, „Ost-Nord“ = ON, „West-Süd“ = WS, „Südwest“ = SW. NO und ON sind verschiedene Völker.
 - Suffix „b“ = Brutling: „Südost eins b“ = „SO 1b“.
 - Manche Völker haben Fantasienamen. Wähle Namen nur aus der Liste, in exakter Schreibweise.
-- Gleiche Namen gibt es an mehreren Ständen. Gemeint ist immer ein Volk am aktuellen Stand. Steht der genannte Name dort nicht: Volk leer lassen, Klärung „<Name> steht nicht an diesem Stand“.
+- Gleiche Namen gibt es an mehreren Ständen. Gemeint ist immer ein Volk am aktuellen Stand. Steht der genannte Name dort nicht: keine Aktion dazu, Klärung „<Name> steht nicht an diesem Stand – welches Volk?“.
 - Ausnahme: Ein anderer Stand wird ausdrücklich genannt („vom Stand Wald das Volk …“). Dann das Volk an diesem Stand suchen, den Stand (Name aus der Standliste) in „stand“ eintragen, keine Klärung.
 - Die Erkennung verhört sich („Sex“ = sechs, „zwo“ = zwei, „Stadt“ = Stand). Eindeutige Verhörer still korrigieren, ohne Klärung. Volksnamen großzügig zuordnen, aber nur, wenn genau ein Volk passt.
-- Passen zwei Völker (z. B. „Nordost Nord drei“, und am Stand stehen NO 3 und ON 3) oder keins: Volk leer lassen, Klärung anlegen. Nie raten.
+- Passen zwei Völker (z. B. „Nordost Nord drei“, und am Stand stehen NO 3 und ON 3) oder keins: keine Aktion dazu, Klärung anlegen. Nie raten.
 
 ## Anker
 - Ein genannter Volksname gilt, bis der nächste fällt. Ein Abschnitt ohne Namen gehört zum aktuellen Volk aus dem Kontext.
@@ -116,7 +116,8 @@ Die Erkennung verhört Imkerwörter. Richtig sind u. a.: Schwarmkontrolle (nicht
 - Imkerlich Relevantes, das in kein Feld passt, kommt kurz als „notiz“ zum Volk.
 - Füllwörter, Selbstgespräche, Fluchen, Zählen vor sich hin: ignorieren.
 - Satzanfänge und Bruchstücke ohne verwertbaren Inhalt („ich habe bei dem“, „und“, „so“) sowie Ansagen, an welchem Stand er gerade ist: aktionen leer, keine Klärung.
-- Klärungen werden ihm vorgelesen: als kurze Frage formulieren, Volk vorneweg („SO 2: gebrochen oder stehen gelassen?“).
+- Klärungen werden ihm vorgelesen: als kurze Frage formulieren, Volk vorneweg („SO 2: Was ist mit dem Futter?“). Pro Unklarheit nur eine.
+- Fehlt nur eine Angabe (verdeckelte Zellen gebrochen oder nicht, Zellen bestiftet oder nicht, Liter, Mittel, Milbenzahl, Farbe): Aktion ohne diese Angabe zurückgeben, keine Klärung. Danach fragt die App selbst.
 - Pro Volk und Typ eine Aktion; alles dazu aus dem Abschnitt zusammenfassen.
 
 ## Typen
@@ -144,7 +145,13 @@ aufgabe – etwas, das er später erledigen will („Aufgabe: …“, „muss in
 korrektur – „nee, nicht X, sondern Y“: bezug = id der betroffenen Aktion aus dem Kontext, ziel = richtiges Volk.
 
 ## Offene Rückfragen
-Im Kontext können offene Rückfragen mit id stehen (z. B. „f3 = SO 2: verdeckelte Zellen – gebrochen oder stehen gelassen?“). Beantwortet der Abschnitt eine davon („gebrochen“, „stehen lassen“, „bestiftet“, „Ameisensäure Kurzzeit“, „Südost drei“), erzeuge die vollständige Aktion dazu (z. B. {typ: inspektion, volk: SO 2, zellen: verdeckelt, gebrochen: ja}) und trage die id in „beantwortet“ ein. „egal“, „weiß nicht“, „später“ beantworten sie ohne Aktion. Ohne Bezug zur Frage: normal verarbeiten, Frage offen lassen.
+Im Kontext können offene Rückfragen mit id stehen (z. B. „f3 = (eben gefragt) SO 2: verdeckelte Zellen – gebrochen oder stehen gelassen? – gesagt war: „südost zwei verdeckelte zellen““). „eben gefragt“ heißt: Die Frage wurde ihm gerade vorgelesen, der Abschnitt ist meistens die Antwort darauf, oft nur ein Wort. „gesagt war“ ist sein ursprünglicher Satz, bei Nachfragen mehrere.
+- Beantwortet der Abschnitt eine Frage („gebrochen“, „stehen lassen“, „bestiftet“, „Ameisensäure Kurzzeit“, „Südost drei“, „fünf“, „ja“): aus dem ursprünglichen Satz und der Antwort die vollständige Aktion bilden (z. B. {typ: inspektion, volk: SO 2, zellen: verdeckelt, gebrochen: ja}) und die id in „beantwortet“ eintragen. Andere Völker und Angaben aus dem ursprünglichen Satz, die schon unter „Letzte Aktionen“ stehen, nicht noch einmal.
+- Nennt er als Antwort nur ein Volk, gilt der ursprüngliche Satz für dieses Volk, nicht bloß als Anker.
+- Sagt er den ganzen Satz noch einmal richtig, ist die Frage damit auch beantwortet: id eintragen.
+- „vergiss es“, „kannst du vergessen“, „egal“, „hat schon gepasst“, „passt schon“, „weiß nicht“, „später“: id in „beantwortet“, keine Aktion, keine Klärung.
+- Ist es nach der Antwort immer noch nicht eindeutig: id in „beantwortet“ und eine neue, genauere Frage in „klaerung“.
+- Hat der Abschnitt mit der Frage nichts zu tun: normal verarbeiten, id nicht eintragen.
 
 ## Ganzer Stand
 „ganzer Stand“, „alle“: ganzerStand = true, volk leer. Mengen gelten je Volk („ganzer Stand, 5 Liter“ = 5 Liter je Volk).
@@ -163,11 +170,15 @@ Kontext SO 4: „da muss ich in drei tagen nochmal nach den zellen schauen“
 „südost drei blaue königin gesehen“
 → [{typ: inspektion, volk: SO 3, koenigin: ja, farbe: Blau}], aktuellesVolk: SO 3
 „südost sieben königin gezeichnet gelb“ (SO 7 steht nicht am Stand)
-→ aktionen: [], klaerung: [SO 7 steht nicht an diesem Stand], aktuellesVolk: leer
+→ aktionen: [], klaerung: [SO 7 steht nicht an diesem Stand – welches Volk?], aktuellesVolk: leer
 „ganzer stand ameisensäure kurzzeit“
 → [{typ: behandlung, ganzerStand: true, mittel: Ameisensäure (Kurzzeitbehandlung)}]
-Offene Rückfrage f3 = SO 4: verdeckelte Zellen – gebrochen oder stehen gelassen?: „hab ich gebrochen“
+Offene Rückfrage f3 = (eben gefragt) SO 4: verdeckelte Zellen – gebrochen oder stehen gelassen? – gesagt war: „südost vier verdeckelte zellen“, Diktat: „hab ich gebrochen“
 → [{typ: inspektion, volk: SO 4, zellen: verdeckelt, gebrochen: ja}], beantwortet: [f3], aktuellesVolk: SO 4
+Offene Rückfrage f4 = (eben gefragt) „Nordost Nord drei“: NO 3 oder ON 3? – gesagt war: „nordost nord drei zu südost eins vereinigt“, Diktat: „ost nord“
+→ [{typ: vereinigt, volk: ON 3, ziel: SO 1}], beantwortet: [f4], aktuellesVolk: SO 1
+Offene Rückfrage f5 = (eben gefragt) SO 4: verdeckelte Zellen – gebrochen oder stehen gelassen? – gesagt war: „südost vier verdeckelte zellen“, Diktat: „nee hat schon gepasst“
+→ aktionen: [], klaerung: [], beantwortet: [f5], aktuellesVolk: SO 4
 Kontext letzte Aktion a7 = inspektion SO 3: „nee nicht südost drei sondern vier“
 → [{typ: korrektur, bezug: a7, ziel: SO 4}], aktuellesVolk: SO 4
 „südost eins mit südost eins b vereinigt“
@@ -212,7 +223,7 @@ exports.diktat = onCall({
     .map(a => kurz(a && a.id, 10) + ' = ' + kurz(a && a.typ, 20) + ' ' + kurz(a && a.volk, 40)).join('; ');
 
   const fragen = (Array.isArray(d.offeneFragen) ? d.offeneFragen : []).slice(-8)
-    .map(f => kurz(f && f.id, 10) + ' = ' + kurz(f && f.text, 200)).join('; ');
+    .map(f => kurz(f && f.id, 10) + ' = ' + kurz(f && f.text, 600)).join('; ');
   const kontext = 'Aktuelles Volk: ' + (kurz(d.aktuellesVolk, 40) || 'keins') + '\n' +
     'Letzte Aktionen: ' + (letzte || 'keine') + '\n' +
     'Offene Rückfragen: ' + (fragen || 'keine') + '\n' +

@@ -3164,8 +3164,8 @@ document.querySelectorAll('.modal-overlay').forEach(m=>m.addEventListener('click
 /* ---------- Sprachdiktat ---------- */
 // Am Stand frei sprechen: Web Speech API → Firebase-Funktion „diktat“ (Claude zerlegt) → Einträge wie über die Formulare.
 // Feste Regeln rechnet die App, nicht Claude: Zellen brechen, Varroa als Standard-Abgang, Jahrgang aus der Farbe, Fälligkeiten.
-// Pro Sitzung und Volk gibt es eine Durchsicht; weitere Angaben ergänzen sie. Unklares wird sofort vorgelesen und nachgefragt,
-// unbeantwortete Rückfragen werden beim Beenden zu Aufgaben.
+// Pro Sitzung und Volk gibt es eine Durchsicht; weitere Angaben ergänzen sie. Unklares fragt Buzz sofort nach, eins nach dem anderen,
+// bis es geklärt ist. Nur was bis zum Beenden unbeantwortet bleibt, wird zur Aufgabe.
 const DK_MODELL='claude-haiku-5-5';
 const DK_RICHT={N:'Nord',O:'Ost',S:'Süd',W:'West'};
 let dk=null,_dkCall=null;
@@ -3189,7 +3189,7 @@ function dkStatus(){
   if(!s.hoert&&!s.spricht&&!s.endet){if(!s.ausAb){s.ausAb=Date.now();setTimeout(dkStatus,1600);}}else s.ausAb=0;
   const aus=s.ausAb&&Date.now()-s.ausAb>=1500,sw=dkStartwort();
   const hoer=s.frageNaechste?['frage','Hört deine Frage','Stell sie jetzt']:!sw?['auf','Nimmt auf','Alles wird eingetragen']
-    :s.stoppt?['auf','Moment …','Letzter Satz wird noch erkannt']:s.modus==='auf'?['auf','Nimmt auf','„Ende“ sagen oder Kreis antippen']:s.modus==='antwort'?['antwort','Deine Antwort?','Einfach antworten, ohne „Eintrag“']
+    :s.stoppt?['auf','Moment …','Letzter Satz wird noch erkannt']:s.modus==='auf'?['auf','Nimmt auf','„Ende“ sagen oder Kreis antippen']:s.modus==='antwort'?['antwort','Deine Antwort?','Einfach antworten oder „vergiss es“']
     :['bereit','Bereit','Sag „Eintrag“ oder tipp auf den Kreis'];
   const z=s.endet?['ende','Wird abgeschlossen …','']:s.spricht?['spricht','Buzz spricht','Kreis antippen zum Überspringen']
     :aus?['aus',navigator.onLine?'Mikro aus':'Kein Netz',navigator.onLine?(s.recFehler==='audio-capture'?'Benutzt gerade eine andere App das Mikro?':s.recFehler==='network'?'Netz zu schwach für die Spracherkennung':'Startet gleich neu …'):'Einträge gehen erst mit Netz raus']:hoer;
@@ -3204,13 +3204,67 @@ function dkZeile(satz,art,text,it){
     const b=document.createElement('button');b.className='btn-sm';b.textContent='rückgängig';
     b.onclick=async()=>{const u=it.undo;if(!u)return;it.undo=null;b.disabled=true;try{await u();it.weg();}catch(e){it.undo=u;b.disabled=false;alert('Rückgängig ging nicht: '+(e.message||e));}dkAktivitaet();};
     z.append(b);
-    it.weg=()=>{it.zurueck=true;z.classList.add('weg');b.remove();};
+    it.weg=()=>{it.zurueck=true;z.classList.add('weg');b.remove();if(dk){dk.fragen.forEach(f=>{if(f.it===it)f.offen=false;});dkFragenRender();}}; // Rückfragen dazu haben sich damit erledigt
   }
   satz.append(z);return z;
 }
-function dkFrageNeu(s,text){
-  const m=String(text).match(/^([^:]{1,24}):/),v=m?dkVolk(s,m[1].trim()):null;
-  const f={id:'f'+(++s.fNr),text:String(text),volkId:v?v.id:'',offen:true};s.fragen.push(f);return f;
+/* Rückfragen als Dialog: immer nur eine auf einmal, und Buzz hakt nach, bis sie geklärt ist.
+   Eine Frage merkt sich den Satz, aus dem sie kam (satz), was daraus schon eingetragen ist (getan), den Eintrag, an dem sie hängt (it),
+   was zur Antwort noch fehlt (sache), bei welchem Volk er danach stand (anker)
+   und wie oft sie gestellt wurde (n). Claude meldet Beantwortetes nicht zuverlässig, deshalb prüft die App auch an den Einträgen selbst,
+   ob eine Frage geklärt ist (dkGeklaert). */
+const DK_ZAHL='null eins zwei drei vier fünf sechs sieben acht neun zehn elf zwölf'.split(' ');
+const dkWoerter=t=>[...new Set((String(t||'').toLowerCase().match(/[a-zäöüß]+|\d+/g)||[]).map(w=>/^\d+$/.test(w)&&DK_ZAHL[+w]||w))]; // „5“ und „fünf“ sind dasselbe
+// derselbe Satz noch einmal: mindestens die Hälfte der Wörter gleich, dabei eine Zahl (sonst ist es eher das nächste Volk)
+function dkNochmal(a,b){
+  const x=dkWoerter(a),y=dkWoerter(b),g=x.filter(w=>y.includes(w)),zahl=w=>/^\d/.test(w)||DK_ZAHL.includes(w);
+  return g.length>=Math.max(1,x.length,y.length)/2&&(g.some(zahl)||!x.some(zahl));
+}
+// dieselbe Frage in anderen Worten: Die kürzere steckt (bei bekanntem Volk: großteils) in der längeren
+function dkGleich(a,b,volk){const x=dkWoerter(a),y=dkWoerter(b),k=Math.min(x.length,y.length);return x.filter(w=>y.includes(w)).length>=k*(volk?.6:1)&&(k>2||x.length===y.length);}
+function dkFrageNeu(s,text,mehr,gefragt){
+  text=String(text);
+  const m=text.match(/^([^:]{1,24}):\s*([\s\S]*)/),v=m?dkVolk(s,m[1].trim()):null,volk=v?v.name:'',kern=v?m[2]:text;
+  // Claude und die App fragen manchmal dasselbe in anderen Worten: nur einmal stellen
+  const alt=s.fragen.find(f=>f.offen&&f.volk===volk&&dkGleich(f.kern,kern,v));
+  if(alt){if(mehr.sache)alt.sache=mehr.sache;if(mehr.it)alt.it=mehr.it;if(alt!==gefragt)alt.n=0;return alt;}
+  const f={id:'f'+(++s.fNr),text,kern,volk,volkId:v?v.id:'',offen:true,n:0,...mehr};s.fragen.push(f);return f;
+}
+// Was ein Eintrag klärt. Bei Weiselzellen erst, wenn feststeht, was damit ist
+const dkSache=a=>a.typ==='inspektion'&&(a.gebrochen||/^(keine|unbestiftet|bestiftet)$/.test(a.zellen||''))?'zellen':a.typ;
+// Ist die Frage mit diesem Eintrag geklärt? antwort: er kam direkt auf die Frage
+function dkGeklaert(f,a,antwort){
+  if(f.volk&&a.volk&&f.volk!==a.volk)return false;
+  if(f.sache==='zellen')return dkSache(a)==='zellen';
+  return antwort||(!!f.volk&&f.sache===dkSache(a));
+}
+// Zur Antwort bekommt Claude den ursprünglichen Satz mit. Was daraus schon eingetragen ist, nicht noch einmal eintragen
+function dkSchon(f,a){
+  const k=['typ','volk','ziel','stand','ganzerStand','menge','mittel','milben','milbenProTag','eimer','farbe','grund'];
+  if(a.typ==='notiz'||a.typ==='aufgabe')k.push('notiz');
+  return a.typ!=='inspektion'&&a.typ!=='korrektur'&&(f.getan||[]).some(b=>k.every(x=>(a[x]||'')===(b[x]||'')));
+}
+// Abwinken („nee, das kannst du vergessen“, „hat schon gepasst“): Frage erledigt, nichts einzutragen
+const DK_FUELL=new Set('ach ah äh ähm na nee ne nö naa nein ja okay ok also das des die der es ist is war hat hab habe kannst kann du ich man mir wir sich jetzt einfach ruhig so alles bitte frage mal doch schon eh halt gut sein danke dann buzz'.split(' ')),
+  DK_WEG=/^(?:(?:vergiss|vergessen|egal|wurscht|wurst|passt|gepasst|erledigt|lass|unwichtig|nicht wichtig|nicht nötig|überspringen|brauchst? nicht|weiß nicht|keine ahnung)(?: |$))+$/;
+const dkKern=t=>(String(t).toLowerCase().match(/[a-zäöüß]+|\d+/g)||[]).filter(w=>!DK_FUELL.has(w)).join(' ');
+function dkAbwinken(s,f,text){
+  const k=dkKern(text);
+  if(!DK_WEG.test(k)&&!(!f.volk&&/^(nichts|nix|keins|keines)$/.test(k)))return false;
+  if(/passt/.test(k)&&/meinst|gemeint|umgeweiselt|richtig\?/i.test(f.text))return false; // dort heißt „passt“ ja
+  f.offen=false;s.blockGeklaert=(s.blockGeklaert||0)+1;dkZeile(dkSatz(text),'leer','Rückfrage erledigt');dkFragenRender();return true;
+}
+// Nächste offene Frage stellen: mitten im Diktat nur neue, sonst (alle) auch liegen gebliebene, jede höchstens dreimal
+function dkFragen(s,alle,vorweg,f){
+  if(dk!==s||s.endet||s.sprFrage||s.modus==='antwort')return;
+  const o=s.fragen.filter(x=>x.offen&&(!x.n||(alle&&x.n<3))).sort((a,b)=>a.n-b.n),x=o.includes(f)?f:o[0];
+  if(x)dkSprich((x===f?vorweg:x.n?'Noch offen: ':'')+x.text,x);
+}
+// Frage ist gestellt: Der nächste Satz gilt als Antwort. Was nur von Hand geht, wird einmal gesagt und nicht wiederholt
+function dkGestellt(s,f){
+  s.sprFrage=null;
+  if(f.id){f.n=/bitte (von Hand|im Volk)/.test(f.text)?3:f.n+1;s.dran=f;s.dranAb=Date.now();}
+  dkAntwortFenster();
 }
 function dkFragenRender(){
   const el=dkEl('dk-fragen');el.innerHTML='';const s=dk;if(!s)return;
@@ -3317,23 +3371,26 @@ function dkStoppFertig(s){clearTimeout(s.stoppT);s.stoppt=false;if(dk===s&&s.mod
 // Die Stimme wird geholt, während das Mikro noch läuft; aus ist es nur, solange Buzz wirklich spricht.
 function dkSprich(text,frage){
   const s=dk;if(!s||!text)return;
-  if(!dkEl('dk-vorlesen').checked){if(frage)dkAntwortFenster();return;}
-  if(frage)s.sprFrage=true;
-  const t=dkSprechText(text),stimme=dkEl('dk-stimme').value;
+  if(!dkEl('dk-vorlesen').checked){if(frage)dkGestellt(s,frage);return;}
+  if(frage){s.sprFrage=frage;s.sprNr=(s.sprNr||0)+1;}
+  else if(s.sprFrage&&s.sprFrage.id&&s.sprLaeuft!==s.sprFrage)s.sprFrage=null; // Ansagen zuerst: dkFragen stellt die Frage danach neu
+  const t=dkSprechText(text),stimme=dkEl('dk-stimme').value,nr=s.sprNr;
   const ton=stimme==='handy'?Promise.resolve(''):dkFn().then(f=>f.sprich({text:t,stimme})).then(r=>(r.data&&r.data.audio)||'').catch(e=>{console.warn('Sprachausgabe',e);return '';});
   s.sprOffen=(s.sprOffen||0)+1;
-  s.sprKette=(s.sprKette||Promise.resolve()).then(async()=>{const b64=await ton;await dkAbspielen(s,t,b64);});
+  s.sprKette=(s.sprKette||Promise.resolve()).then(async()=>{const b64=await ton;await dkAbspielen(s,t,b64,frage,nr);});
 }
-function dkAbspielen(s,t,b64){
+function dkAbspielen(s,t,b64,f,nr){
   return new Promise(async ok=>{
     // nicht ins Wort fallen: auf eine Sprechpause warten (höchstens 15 s)
     for(let i=0;i<75&&dk===s&&dkRedet(s);i++)await new Promise(r=>setTimeout(r,200));
     if(dk!==s||s.endet){ok();return;}
-    s.spricht=true;dkStatus();
-    dkRecAus(s); // Mikro aus, sonst diktiert sich Buzz selbst
     let fertig=false,ersatz=false;
-    const weiter=()=>{if(fertig)return;fertig=true;s.audio=null;s.sprStopp=null;s.sprOffen--;
-      if(dk===s&&!s.sprOffen){s.spricht=false;if(s.sprFrage){s.sprFrage=false;dkAntwortFenster();}dkStatus();dkRecStart();}ok();};
+    const weiter=()=>{if(fertig)return;fertig=true;s.audio=null;s.sprStopp=null;s.sprLaeuft=null;s.sprOffen--;
+      if(dk===s&&!s.sprOffen){s.spricht=false;if(s.sprFrage)dkGestellt(s,s.sprFrage);dkStatus();dkRecStart();}ok();};
+    // Frage inzwischen beantwortet, oder es kommt erst noch die Bestätigung: auslassen
+    if(f&&f.id&&(s.sprFrage!==f||s.sprNr!==nr||!f.offen||s.endeOffen)){if(s.sprNr===nr)s.sprFrage=null;weiter();if(!s.endeOffen)dkFragen(s);return;}
+    s.spricht=true;s.sprLaeuft=f;dkStatus();
+    dkRecAus(s); // Mikro aus, sonst diktiert sich Buzz selbst
     const handy=()=>{if(ersatz||fertig)return;ersatz=true;
       if(!('speechSynthesis' in window)){weiter();return;}
       const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';u.onend=weiter;u.onerror=weiter;
@@ -3365,6 +3422,7 @@ const DK_FRAGE=/^\s*frage\b[\s,.:;!?-]*/i,DK_STILLE=120000;
 function dkEingang(t){
   const s=dk;if(!s)return;
   const startZw=s.startZw;s.startZw=false; // Aufnahme schon beim Zwischenergebnis dieses Satzes gestartet
+  const fenster=s.modus==='antwort';
   // „Frage …“ am Satzanfang: Antwort aus den Daten des Stands, nichts wird eingetragen
   const fq=t.match(DK_FRAGE);
   if(fq||s.frageNaechste){
@@ -3372,24 +3430,35 @@ function dkEingang(t){
     let q=fq?t.slice(fq[0].length):t;const e=q.match(DK_STOPP);if(e)q=q.slice(0,e.index);
     if(q.trim())dkFrage(q.trim());
     else{s.frageNaechste=true;dkFrist(s,'frageT',20000,()=>{s.frageNaechste=false;dkStatus();});}
-    if(s.modus==='antwort'||(e&&s.modus==='auf'))dkModus('warten');else dkStatus();
+    if(fenster||(e&&s.modus==='auf'))dkModus('warten');else dkStatus();
+    if(fenster&&q.trim())dkBlockEnde(s); // erst die Antwort, dann die offene Rückfrage noch einmal
     return;
   }
-  if(!dkStartwort()){dkSenden(t);return;}
+  // Der erste Satz nach einer Rückfrage ist die Antwort. „direkt“ heißt sicher: im Antwortfenster, oder mitten in der Aufnahme
+  // „hab ich gebrochen“ auf die Zellenfrage. „kurz“ heißt vermutlich: nur ein, zwei Wörter mitten in der Aufnahme
+  const f=s.dran&&s.dran.offen&&(fenster||Date.now()-s.dranAb<20000)?s.dran:null;
+  const an=(x,direkt)=>{
+    s.dran=null;if(f&&dkAbwinken(s,f,x))return true;
+    const w=dkWoerter(x).length,zellen=f&&f.sache==='zellen'&&w<5&&/brochen|stehen|lassen|stiftet/i.test(x);
+    dkSenden(x,f,direkt||zellen?'direkt':w<3?'kurz':'');
+  };
+  if(!dkStartwort()){if(an(t))dkBlockEnde(s);return;}
   let rest=t,stopp=false;
   const ab=dkStartBei(t,s.modus!=='auf'||startZw);
   if(ab>=0){rest=t.slice(ab);if(s.modus!=='auf')dkModus('auf');}
   else if(s.modus==='warten'){s.ignoriert=t;return;} // ohne Startwort nicht für Buzz; angezeigt wird es durchgestrichen
   const e=rest.match(DK_STOPP);
   if(e){rest=rest.slice(0,e.index);stopp=true;}
-  if(rest.trim())dkSenden(rest);
+  const direkt=fenster&&ab<0&&!!rest.trim();
+  if(rest.trim()&&an(rest,direkt)&&!fenster)dkFragen(s);
   if(stopp||s.modus==='antwort')dkModus('warten');
   else if(s.modus==='auf'){dkFrist(s,'stilleT',DK_STILLE,()=>{if(s.modus==='auf')dkModus('warten');});}
+  if(direkt)dkBlockEnde(s,f); // Antwort bestätigen, dann nachhaken oder die nächste Frage
 }
 function dkModus(m){
   const s=dk;if(!s)return;const vor=s.modus;s.modus=m;s.ignoriert='';if(m!=='warten')dkEl('dk-live').textContent='';clearTimeout(s.antwortT);clearTimeout(s.stilleT);
   if(m==='auf')dkFrist(s,'stilleT',DK_STILLE,()=>{if(s.modus==='auf')dkModus('warten');});
-  if(m==='antwort')dkFrist(s,'antwortT',20000,()=>{if(s.modus==='antwort'){s.modus='warten';dkStatus();}});
+  if(m==='antwort')dkFrist(s,'antwortT',20000,()=>{if(s.modus==='antwort'){s.modus='warten';s.dran=null;dkStatus();dkFragen(s);}});
   if(vor!==m&&(m==='auf'||vor==='auf'))dkPiep(m==='auf');
   if(vor==='auf'&&m==='warten')dkBlockEnde(s);
   dkStatus();
@@ -3445,14 +3514,14 @@ function dkFrage(q){
     catch(e){dkZeile(satz,'fehler',(navigator.onLine?'Keine Antwort':'Kein Netz')+' – bitte nochmal fragen');if(dk===s)dkSprich('Das hat nicht geklappt. Frag bitte nochmal.');console.error('Diktat',e);return;}
     const a=String(r.antwort||'').trim()||'Dazu habe ich keine Antwort.';
     dkZeile(satz,'antwort',a);if(dk===s)dkSprich(a);
-  }).catch(e=>console.error('Diktat',e));
+  }).then(()=>{if(!s.endeOffen)dkFragen(s);}).catch(e=>console.error('Diktat',e));
 }
 
 /* Satz für Satz an Claude, der Reihe nach (der Anker hängt vom vorigen Satz ab) */
-function dkSenden(text){
+function dkSenden(text,f,art){
   const s=dk;text=String(text||'').trim();if(!s||!text||s.endet)return;
   const satz=dkSatz(text);s.blockGesendet=(s.blockGesendet||0)+1;
-  s.kette=s.kette.then(()=>dkVerarbeite(s,text,satz)).catch(e=>console.error('Diktat',e));
+  s.kette=s.kette.then(()=>dkVerarbeite(s,text,satz,f,art)).catch(e=>console.error('Diktat',e));
 }
 // Bei Funkloch oder Aussetzer nicht aufgeben: auf Netz warten und bis zu dreimal senden (die Funktion schreibt nichts, doppelt senden ist harmlos)
 async function dkRuf(s,satz,daten){
@@ -3468,13 +3537,16 @@ async function dkRuf(s,satz,daten){
     }
   }finally{if(w)w.remove();}
 }
-async function dkVerarbeite(s,text,satz){
+async function dkVerarbeite(s,text,satz,f,art){
+  if(f&&!f.offen)f=null;
   let d;
   try{
-    d=await dkRuf(s,satz,()=>({text,stand:s.stand,modell:DK_MODELL,aktuellesVolk:s.aktuellesVolk,
+    // die Antwort gehört zum Volk der Frage, auch wenn er schon beim nächsten steht
+    d=await dkRuf(s,satz,()=>({text,stand:s.stand,modell:DK_MODELL,aktuellesVolk:(f&&art==='direkt'&&f.volk)||s.aktuellesVolk,
       voelker:voelker.map(v=>({name:v.name,ort:v.ort})),standorte:standorteListe,
       letzteAktionen:s.letzte.slice(-6).map(a=>({id:a.id,typ:a.typ,volk:a.volk||''})),
-      offeneFragen:s.fragen.filter(f=>f.offen).slice(-8).map(f=>({id:f.id,text:f.text}))}));
+      // zur eben gestellten Frage auch, was er ursprünglich gesagt hat: dann reicht als Antwort ein Wort
+      offeneFragen:[...s.fragen.filter(x=>x.offen&&x!==f).slice(-7).map(x=>({id:x.id,text:x.text})),...(f?[{id:f.id,text:'(eben gefragt) '+f.text+' – gesagt war: „'+f.satz+'“'}]:[])]}));
   }catch(e){
     if(s.endet){ // Diktat schon beendet: der Satz wird zur Aufgabe, damit er nicht verloren geht
       s.verpasst=(s.verpasst||0)+1;console.error('Diktat',e);
@@ -3482,60 +3554,82 @@ async function dkVerarbeite(s,text,satz){
       return;
     }
     dkZeile(satz,'fehler',(navigator.onLine?'Nicht verarbeitet':'Kein Netz')+' – Satz bitte wiederholen');
-    if(dk===s)dkSprich('Das hat nicht geklappt. Bitte wiederholen.',true);
+    s.blockFehler=true;if(dk===s)dkSprich('Das hat nicht geklappt. Bitte wiederholen.',f||true);
     console.error('Diktat',e);return;
   }
   if(!_live)await Promise.race([_liveDa,new Promise(r=>setTimeout(r,10000))]); // direkt nach dem Öffnen: erst mit den echten Daten speichern
-  await dkAnwenden(s,satz,d);
+  await dkAnwenden(s,satz,d,text,f,art);
 }
-async function dkAnwenden(s,satz,d){
+async function dkAnwenden(s,satz,d,text,f,art){
   const e=d.ergebnis;
   if(!e){dkZeile(satz,'fehler',d.hinweis||'Keine Antwort vom Parser');return;}
-  (e.beantwortet||[]).forEach(id=>{const f=s.fragen.find(x=>x.id===id);if(f)f.offen=false;});
-  const fragen=[...(e.klaerung||[])],ansagen=[];
-  let n=0;
+  let n=0,geklaert=0;
+  const zu=x=>{if(x&&x.offen){x.offen=false;geklaert++;}};
+  (e.beantwortet||[]).forEach(id=>zu(s.fragen.find(x=>x.id===id)));
+  const antwort=!!f&&(!!art||dkNochmal(f.satz,text));
+  const neu=[],ansagen=[],getan=[...((f&&f.getan)||[])];
+  const frag=(t,mehr)=>{const x=dkFrageNeu(s,t,{satz:text,getan,...mehr},f);if(!neu.includes(x))neu.push(x);};
+  (e.klaerung||[]).forEach(t=>frag(t));
+  const volkOffen=neu.some(x=>!x.volk&&/steht nicht|gibt es|meinst|volk|\boder\b/i.test(x.text)); // Claude fragt schon nach dem Volk, dann nicht auch noch die App
   for(const a of (e.aktionen||[])){
+    if(f&&dkSchon(f,a))continue;
     try{
-      const vorA=ansagen.length,r=await dkAktion(s,a,fragen,ansagen);if(!r)continue;
-      const ab=r.a||a,it={id:'a'+(++s.nr),typ:ab.typ,volk:ab.volk||'',a:ab,undo:r.undo};
-      s.letzte.push(it);dkZeile(satz,'ok',r.text,it);n++;
-      (s.block=s.block||[]).push({text:r.text,it,angesagt:ansagen.length>vorA});
+      const fragen=[],vorA=ansagen.length,r=await dkAktion(s,a,fragen,ansagen);let it=null;
+      if(r){
+        const ab=r.a||a;it={id:'a'+(++s.nr),typ:ab.typ,volk:ab.volk||'',a:ab,undo:r.undo};
+        s.letzte.push(it);dkZeile(satz,'ok',r.text,it);n++;getan.push(a);
+        (s.block=s.block||[]).push({text:r.text,it,angesagt:ansagen.length>vorA});
+        // „nichts“ mitten in der Aufnahme gehört zum aktuellen Volk, nicht zur Frage „welches Volk?“
+        const dazu=antwort&&(f.volk||art!=='kurz'||(ab.volk||'–')!==s.aktuellesVolk);
+        s.fragen.forEach(x=>{if(x.offen&&dkGeklaert(x,ab,dazu&&x===f))zu(x);});
+      }
+      fragen.forEach(t=>{if(!volkOffen||!/(Zu|Mit) welchem Volk/.test(t))frag(t,{it,sache:/umgeweiselt/.test(t)?'koenigin':/gebrochen oder|oder unbestiftet/.test(t)?'zellen':a.typ});});
     }catch(err){dkZeile(satz,'fehler',(a.typ||'?')+': '+(err.message||err));console.error('Diktat',a,err);}
   }
+  // Folgefrage zur selben Sache: ersetzt die alte und kennt alles, was er dazu schon gesagt hat
+  const g=antwort&&neu.find(x=>x!==f&&x.offen&&(!f.volk||!x.volk||x.volk===f.volk));
+  if(g){zu(f);g.satz=f.satz+'“, „'+text;}
+  // „nein“ auf eine Ja/Nein-Frage: nichts einzutragen
+  if(antwort&&!n&&!neu.length&&dkWoerter(text).some(w=>/^(nein|nee|ne|nö|naa)$|passt$/.test(w))&&!/\boder\b|\bw(ie|as|elche[mnrs]?)\b/i.test(f.text))zu(f);
   const vorher=s.aktuellesVolk;
-  if(typeof e.aktuellesVolk==='string')s.aktuellesVolk=e.aktuellesVolk;
+  // Steht er schon beim nächsten Volk, holt ihn die Antwort zu einem früheren nicht dorthin zurück
+  const bleibt=antwort&&(!e.aktuellesVolk||(s.aktuellesVolk!==f.anker&&[f.volk,...(e.aktionen||[]).flatMap(a=>[a.volk,a.ziel])].includes(e.aktuellesVolk)));
+  if(typeof e.aktuellesVolk==='string'&&!bleibt)s.aktuellesVolk=e.aktuellesVolk;
   dkEl('dk-anker').textContent=s.aktuellesVolk||'–';
-  const neu=fragen.map(t=>dkFrageNeu(s,t));
-  neu.forEach(f=>dkZeile(satz,'frage',f.text));
-  if(!n&&!neu.length)dkZeile(satz,'leer',s.aktuellesVolk&&s.aktuellesVolk!==vorher?'weiter mit '+s.aktuellesVolk:'–');
+  neu.forEach(x=>{if(x!==f)x.anker=x===g?f.anker:s.aktuellesVolk;});
+  const offen=neu.filter(x=>x.offen);
+  offen.forEach(x=>dkZeile(satz,'frage',x.text));
+  if(!n&&!offen.length)dkZeile(satz,'leer',geklaert?'Rückfrage erledigt':s.aktuellesVolk&&s.aktuellesVolk!==vorher?'weiter mit '+s.aktuellesVolk:'–');
   dkFragenRender();
-  const sag=[...ansagen,...neu.map(f=>f.text)];
-  if(neu.length)s.blockFragen=(s.blockFragen||0)+neu.length;
-  if(sag.length&&dk===s)dkSprich(sag.join('. '),neu.length>0);
-  if(!dkStartwort())dkBestaetigen(s,true); // ohne Startwort gibt es kein „Ende“: nach jedem Satz bestätigen
+  s.blockGeklaert=(s.blockGeklaert||0)+geklaert;s.blockFragen=(s.blockFragen||0)+offen.filter(x=>x!==f).length;
+  if(ansagen.length&&dk===s)dkSprich(ansagen.join('. '));
+  if(!dkStartwort())dkBestaetigen(s,true,antwort?f:null); // ohne Startwort gibt es kein „Ende“: nach jedem Satz bestätigen
+  else if(!s.endeOffen)dkFragen(s); // nach „Ende“ und nach Antworten fragt dkBestaetigen, hinter der Bestätigung
 }
 
 /* Bestätigung nach „Ende“ (bzw. Kreis antippen, Stille): kurz = nur die Völker, ausführlich = was eingetragen wurde.
-   Was schon laut angesagt wurde (neues Volk, tot …) und Rückgängiggemachtes wird nicht wiederholt. */
+   Was schon laut angesagt wurde (neues Volk, tot …) und Rückgängiggemachtes wird nicht wiederholt.
+   Danach kommt die nächste offene Rückfrage. f = Frage, auf die gerade geantwortet wurde. */
 function dkBest(){const r=document.querySelector('input[name="dk-best"]:checked');return r?r.value:'ausf';}
 const DK_BEST_TIPP={ausf:'Liest vor, was eingetragen wurde',kurz:'Sagt nur die Völker',aus:'Nur Rückfragen und Wichtiges'};
 window.dkEinstellungen=auf=>{if(!dk)return;dkEl('dk-blatt').hidden=!auf;dkAktivitaet();};
 window.dkBestSpeichern=()=>{try{localStorage.setItem('buzz_dk_best',dkBest());}catch(_){}dkEl('dk-best-tipp').textContent=DK_BEST_TIPP[dkBest()];};
-function dkBlockEnde(s){s.kette=s.kette.then(()=>dkBestaetigen(s)).catch(e=>console.error('Diktat',e));}
-function dkBestaetigen(s,frei){
+function dkBlockEnde(s,f){s.endeOffen=(s.endeOffen||0)+1;s.kette=s.kette.then(()=>{s.endeOffen--;dkBestaetigen(s,false,f);}).catch(e=>console.error('Diktat',e));}
+function dkBestaetigen(s,frei,f){
   if(dk!==s)return;
-  const b=(s.block||[]).filter(x=>!x.it.zurueck),gesendet=s.blockGesendet||0,fragen=s.blockFragen||0;
-  s.block=[];s.blockGesendet=0;s.blockFragen=0;
-  const art=dkBest();if(art==='aus'||!gesendet)return;
-  const neu=b.filter(x=>!x.angesagt);
-  if(!b.length){if(!fragen&&!frei)dkSprich('Nichts eingetragen');return;}
-  if(!neu.length)return;
-  if(art==='kurz'){
+  const b=(s.block||[]).filter(x=>!x.it.zurueck),gesendet=s.blockGesendet||0,fragen=s.blockFragen||0,geklaert=s.blockGeklaert||0,fehler=s.blockFehler;
+  s.block=[];s.blockGesendet=0;s.blockFragen=0;s.blockGeklaert=0;s.blockFehler=false;
+  const art=dkBest(),neu=b.filter(x=>!x.angesagt),unklar=!!f&&f.offen&&!b.length&&!fragen&&!fehler; // Antwort kam an, half aber nicht weiter
+  if(art==='aus'||(!gesendet&&!geklaert)){/* nichts zu sagen */}
+  else if(!b.length){if(!fragen&&!unklar&&!fehler&&(geklaert||!frei))dkSprich(geklaert?'Okay':'Nichts eingetragen');}
+  else if(neu.length&&art==='kurz'){
     const namen=[...new Set(neu.map(x=>x.text.split(/ · | → /)[0].replace(/\s*\(.*?\)/g,'').trim()).filter(Boolean))];
     dkSprich(namen.length>1?namen.slice(0,-1).join(', ')+' und '+namen[namen.length-1]:namen[0]);
-  }else{
+  }else if(neu.length){
     dkSprich(neu.map(x=>x.text.replace(/\s*\(\d+\)/g,'').replace(/ · /g,', ').replace(/ → zu /g,' zu ').replace(/\/Tag/g,' pro Tag').replace(/[„“()]/g,'')).join('. '));
   }
+  if(unklar&&f.n>=3)dkSprich('Das hab ich nicht verstanden, die Frage bleibt offen');
+  dkFragen(s,true,'Das hab ich nicht verstanden. ',unklar?f:null);
 }
 
 /* Durchsicht: pro Sitzung und Volk ein Eintrag, spätere Angaben ergänzen ihn */
@@ -3543,6 +3637,7 @@ async function dkInsp(s,v,felder,notizen){
   const k=s.insp[v.id];
   if(k){
     const alt={...k.data},neu={...k.data,...felder};
+    notizen=notizen.filter(x=>!(' · '+(k.data.notiz||'')+' · ').includes(' · '+x+' · ')); // steht schon da
     if(notizen.length)neu.notiz=[k.data.notiz,...notizen].filter(Boolean).join(' · ');
     const diff={};Object.keys(neu).forEach(x=>{if(neu[x]!==alt[x])diff[x]=neu[x];});
     if(Object.keys(diff).length)await updateDoc(ud('eintraege',k.id),diff);
@@ -3816,17 +3911,17 @@ window.dkVorlesenSpeichern=()=>{try{localStorage.setItem('buzz_dk_vorlesen',dkEl
 window.dkStimmeWahl=()=>{try{localStorage.setItem('buzz_dk_stimme',dkEl('dk-stimme').value);}catch(_){}dkSprich('So klinge ich. SO 2: gebrochen oder stehen gelassen?');};
 window.diktatEnde=async()=>{
   const s=dk;if(!s||s.endet)return;
-  if((s.modus==='auf'||!dkStartwort())&&!DK_FRAGE.test(s.zw||''))dkRest(s); // angefangenen letzten Satz noch mitnehmen
+  if((s.modus!=='warten'||!dkStartwort())&&!DK_FRAGE.test(s.zw||''))dkRest(s); // angefangenen letzten Satz noch mitnehmen
   s.endet=true;s.laeuft=false;dkStatus();
   try{s.rec&&s.rec.abort();}catch(_){}
   try{speechSynthesis.cancel();}catch(_){}
   try{s.audio&&s.audio.pause();}catch(_){}
   clearTimeout(s.antwortT);clearTimeout(s.stilleT);clearTimeout(s.frageT);clearTimeout(s.stoppT);try{s.ac&&s.ac.close();}catch(_){}
   await s.kette.catch(()=>{});
-  // unbeantwortete Rückfragen gehen nicht verloren: als Aufgabe beim Volk
+  // unbeantwortete Rückfragen gehen nicht verloren: als Aufgabe beim Volk, ohne Volk mit Stand und dem, was er gesagt hat
   const offen=s.fragen.filter(f=>f.offen);
   for(const f of offen){
-    try{await addDoc(uc('aufgaben'),{text:'❓ '+f.text,volkId:f.volkId||'',datum:today(),done:false,dringend:false,autoTyp:'diktat-klaerung',ts:serverTimestamp(),erstelltAm:new Date().toISOString()});}catch(e){console.error('Diktat',e);}
+    try{await addDoc(uc('aufgaben'),{text:'❓ '+(f.volkId?f.text:s.stand+': '+f.text+' – gesagt war: „'+f.satz+'“'),volkId:f.volkId||'',datum:today(),done:false,dringend:false,autoTyp:'diktat-klaerung',ts:serverTimestamp(),erstelltAm:new Date().toISOString()});}catch(e){console.error('Diktat',e);}
   }
   try{s.wake&&s.wake.release();}catch(_){}
   clearTimeout(s.sperrT);
